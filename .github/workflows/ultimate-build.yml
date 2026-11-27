@@ -4,9 +4,14 @@
 #
 # Required repository secrets (Settings → Secrets and variables → Actions):
 #   TG_APP_ID, TG_APP_HASH        your own keys from https://my.telegram.org
-#   KEYSTORE_BASE64               base64 of your release .jks
-#   KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+#   ULTIMATE_KEYSTORE             "<password>:<base64 of the .jks>" (alias "ultimate").
+#                                 Without it builds use a throwaway key and are NOT published,
+#                                 because an APK signed with another key cannot update the app.
+# Optional:
 #   GOOGLE_SERVICES_JSON          your own Firebase config (replaces exteraGram's)
+#
+# Pushes to ultimate/** signed with the permanent key are published as GitHub
+# releases "build-N"; the app's updater (com.cdsoftware.ultimate.update) reads them.
 # Optional:
 #   MAPS_V2_API                   Google Maps key (location features)
 
@@ -45,7 +50,7 @@ jobs:
           cd "$GITHUB_WORKSPACE/TMessagesProj/src"
           CP=/tmp/ul/junit-4.13.2.jar:/tmp/ul/hamcrest-core-1.3.jar
           # Only the pure-JVM sources: files that use Android or Telegram classes are built by Gradle.
-          PURE=$(grep -L -E '^import (android|androidx|org\.telegram)\.' $(find main/java/com/cdsoftware -name '*.java'))
+          PURE=$(grep -L -E '^import (android|androidx|org\.telegram|org\.json|com\.exteragram)\.' $(find main/java/com/cdsoftware -name '*.java'))
           javac -encoding UTF-8 -d /tmp/ul/out -cp $CP $PURE $(find test/java/com/cdsoftware -name '*.java')
           TESTS=$(cd test/java && find com/cdsoftware -name '*Test.java' | sed 's/\.java$//; s#/#.#g')
           java -cp /tmp/ul/out:$CP org.junit.runner.JUnitCore $TESTS
@@ -54,6 +59,8 @@ jobs:
     needs: unit-tests
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    permissions:
+      contents: write   # to publish the build-N release
     steps:
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk/2* || true
@@ -84,7 +91,9 @@ jobs:
           echo "python.build=$(which python3)" >> local.properties
 
       - name: Write keys and signing config
+        id: sign
         env:
+          ULTIMATE_KEYSTORE: ${{ secrets.ULTIMATE_KEYSTORE }}
           TG_APP_ID: ${{ secrets.TG_APP_ID }}
           TG_APP_HASH: ${{ secrets.TG_APP_HASH }}
           MAPS_V2_API: ${{ secrets.MAPS_V2_API }}
@@ -95,6 +104,13 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           test -n "$TG_APP_ID" -a -n "$TG_APP_HASH" || { echo "::error::TG_APP_ID / TG_APP_HASH secrets are missing"; exit 1; }
+          PERMANENT=false
+          if [ -n "$ULTIMATE_KEYSTORE" ]; then
+            KEYSTORE_PASSWORD="${ULTIMATE_KEYSTORE%%:*}"; KEY_PASSWORD=$KEYSTORE_PASSWORD; KEY_ALIAS=ultimate
+            KEYSTORE_BASE64="${ULTIMATE_KEYSTORE#*:}"
+          fi
+          if [ -n "$KEYSTORE_BASE64" ]; then PERMANENT=true; fi
+          echo "permanent=$PERMANENT" >> "$GITHUB_OUTPUT"
           if [ -z "$KEYSTORE_BASE64" ]; then
             # Test builds only: a throwaway key made on the runner. Each build gets a
             # different signature, so the old APK must be uninstalled before installing a new one.
@@ -133,7 +149,24 @@ jobs:
           validate-wrappers: false
 
       - name: Build APK
-        run: gradle --no-daemon --stacktrace :TMessagesProj:${{ inputs.flavor || 'assembleLiteArm64Release' }}
+        # versionCode must grow with every build or Android refuses the update.
+        run: |
+          gradle --no-daemon --stacktrace \
+            -PULTIMATE_BUILD=${{ github.run_number }} \
+            -PAPP_VERSION_CODE=$((7303000 + ${{ github.run_number }})) \
+            :TMessagesProj:${{ inputs.flavor || 'assembleLiteArm64Release' }}
+
+      - name: Publish build-${{ github.run_number }} for the in-app updater
+        if: github.event_name == 'push' && steps.sign.outputs.permanent == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APKS=$(find TMessagesProj/build/outputs/apk -name '*.apk')
+          test -n "$APKS"
+          gh release create "build-${{ github.run_number }}" $APKS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Test sürümü ${{ github.run_number }}" \
+            --notes "Otomatik test derlemesi (commit ${GITHUB_SHA::8}). Uygulama içindeki güncelleyici bu sürümü indirir."
 
       - uses: actions/upload-artifact@v4
         with:
