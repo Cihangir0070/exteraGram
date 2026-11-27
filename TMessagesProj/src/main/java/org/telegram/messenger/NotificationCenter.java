@@ -43,6 +43,8 @@ public class NotificationCenter {
     public static final int closeChatActivity = totalEvents++;
     public static final int closeProfileActivity = totalEvents++;
     public static final int messagesDeleted = totalEvents++;
+    // ULTIMATE: args = (Long dialogId, ArrayList<Integer> messageIds) kept after a remote delete
+    public static final int ultimateMessagesMarkedDeleted = totalEvents++;
     public static final int historyCleared = totalEvents++;
     public static final int messagesRead = totalEvents++;
     public static final int threadMessagesRead = totalEvents++;

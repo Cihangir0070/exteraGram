@@ -19117,6 +19117,10 @@ public class MessagesController extends BaseController implements NotificationCe
                 dialogs_read_outbox_max.put(dialogId, Math.max(value, update.max_id));
             } else if (baseUpdate instanceof TL_update.TL_updateDeleteMessages) {
                 TL_update.TL_updateDeleteMessages update = (TL_update.TL_updateDeleteMessages) baseUpdate;
+                // ULTIMATE: keep the local copy and mark it as deleted instead of removing it
+                if (com.cdsoftware.ultimate.history.UltimateHistory.interceptRemoteDelete(currentAccount, 0, update.messages)) {
+                    continue;
+                }
                 if (deletedMessages == null) {
                     deletedMessages = new LongSparseArray<>();
                 }
@@ -19645,6 +19649,10 @@ public class MessagesController extends BaseController implements NotificationCe
                 TL_update.TL_updateDeleteChannelMessages update = (TL_update.TL_updateDeleteChannelMessages) baseUpdate;
                 if (BuildVars.LOGS_ENABLED) {
                     FileLog.d(baseUpdate + " channelId = " + update.channel_id);
+                }
+                // ULTIMATE: keep the local copy and mark it as deleted instead of removing it
+                if (com.cdsoftware.ultimate.history.UltimateHistory.interceptRemoteDelete(currentAccount, -update.channel_id, update.messages)) {
+                    continue;
                 }
                 if (deletedMessages == null) {
                     deletedMessages = new LongSparseArray<>();

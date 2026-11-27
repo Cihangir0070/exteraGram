@@ -16699,6 +16699,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         currentTimeString = new SpannableStringBuilder(timeString);
+        // ULTIMATE: mark messages that someone else deleted but we kept
+        if (com.cdsoftware.ultimate.history.UltimateHistory.isDeleted(messageObject)) {
+            currentTimeString.insert(0, com.cdsoftware.ultimate.config.UltimateConfig.getDeletedMark() + " ");
+        }
         if (currentMessageObject.isStakedDice()) {
             currentTimeString = SpannableStringBuilder.valueOf(TextUtils.concat("💎", StarsIntroActivity.formatTON(currentMessageObject.getStakedDiceAmount()), "  ", currentTimeString));
             currentTimeString = StarsIntroActivity.replaceDiamond(currentTimeString, 0.55f, null, 0, dp(-.33f), 1.05f);

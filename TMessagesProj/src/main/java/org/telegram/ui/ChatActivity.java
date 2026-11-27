@@ -3252,6 +3252,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.didLoadSendAsPeers)
             .add(NotificationCenter.closeChatActivity)
             .add(NotificationCenter.messagesDeleted)
+            .add(NotificationCenter.ultimateMessagesMarkedDeleted) // ULTIMATE
             .add(NotificationCenter.historyCleared)
             .add(NotificationCenter.messageReceivedByServer)
             .add(NotificationCenter.messageReceivedByAck)
@@ -24666,6 +24667,19 @@ public class ChatActivity extends BaseFragment implements
                         }
                     }
                     break;
+                }
+            }
+        } else if (id == NotificationCenter.ultimateMessagesMarkedDeleted) {
+            // ULTIMATE: redraw kept messages so the deleted mark appears at once
+            long markedDialogId = (Long) args[0];
+            if (markedDialogId == dialog_id && chatAdapter != null) {
+                ArrayList<Integer> markedIds = (ArrayList<Integer>) args[1];
+                for (int i = 0; i < markedIds.size(); i++) {
+                    MessageObject markedObject = messagesDict[0].get(markedIds.get(i));
+                    if (markedObject != null) {
+                        markedObject.forceUpdate = true;
+                        chatAdapter.updateRowWithMessageObject(markedObject, false, false);
+                    }
                 }
             }
         } else if (id == NotificationCenter.historyCleared) {

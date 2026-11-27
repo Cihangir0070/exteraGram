@@ -377,6 +377,14 @@ public class ApplicationLoader extends Application implements Provider {
             FileLog.d("load libs time = " + (SystemClock.elapsedRealtime() - startTime));
         }
 
+        // ULTIMATE: register settings for backup and load the kept-deleted index in the background
+        try {
+            com.cdsoftware.ultimate.config.UltimateConfig.init();
+            com.cdsoftware.ultimate.history.UltimateHistory.init();
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+
         if (BuildVars.DEBUG_VERSION || ExteraConfig.getPluginsEngine()) {
             var oldDefaultUncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler();
             Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
