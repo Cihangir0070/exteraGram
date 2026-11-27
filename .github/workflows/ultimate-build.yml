@@ -67,14 +67,18 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install NDK and CMake
+      - name: Install NDK and CMake (runner's preinstalled Android SDK)
         run: |
-          yes | sdkmanager --licenses > /dev/null
-          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1" "build-tools;36.0.0" "platforms;android-36"
-          pip install "cmake>=4.0,<5"   # build.gradle asks for CMake 4.0.0+
-          echo "cmake.dir=$(dirname $(dirname $(which cmake)))" >> local.properties
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          (yes | $SDKM --licenses > /dev/null) || true
+          # build.gradle asks for CMake 4.0.0+: take the newest 4.x the SDK offers.
+          CMAKE4=$($SDKM --list 2>/dev/null | grep -oE 'cmake;4\.[0-9.]+' | sort -V | tail -1)
+          echo "Using $CMAKE4"
+          $SDKM "ndk;27.2.12479018" "$CMAKE4" "build-tools;36.0.0" "platforms;android-36" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
           echo "python.build=$(which python3)" >> local.properties
 
       - name: Write keys and signing config
