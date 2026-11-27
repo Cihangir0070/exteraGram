@@ -119,10 +119,19 @@ jobs:
             echo "::warning::GOOGLE_SERVICES_JSON not set — crash reports would go to exteraGram's Firebase project. Set it before sharing any APK."
           fi
 
+      # Upstream's gradle-wrapper.jar has an unknown checksum, so it is never run:
+      # the official Gradle distribution named in gradle-wrapper.properties is used instead.
+      - name: Read Gradle version
+        id: gradlever
+        run: echo "v=$(grep -oP 'gradle-\K[0-9.]+(?=-bin\.zip)' gradle/wrapper/gradle-wrapper.properties)" >> "$GITHUB_OUTPUT"
+
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ steps.gradlever.outputs.v }}
+          validate-wrappers: false
 
       - name: Build APK
-        run: ./gradlew --no-daemon --stacktrace :TMessagesProj:${{ inputs.flavor || 'assembleLiteArm64Release' }}
+        run: gradle --no-daemon --stacktrace :TMessagesProj:${{ inputs.flavor || 'assembleLiteArm64Release' }}
 
       - uses: actions/upload-artifact@v4
         with:
