@@ -89,7 +89,16 @@ jobs:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           test -n "$TG_APP_ID" -a -n "$TG_APP_HASH" || { echo "::error::TG_APP_ID / TG_APP_HASH secrets are missing"; exit 1; }
-          test -n "$KEYSTORE_BASE64" || { echo "::error::KEYSTORE_BASE64 secret is missing"; exit 1; }
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            # Test builds only: a throwaway key made on the runner. Each build gets a
+            # different signature, so the old APK must be uninstalled before installing a new one.
+            echo "::warning::KEYSTORE_BASE64 not set — signing with a temporary test key. Uninstall the previous test APK before installing this one."
+            KEYSTORE_PASSWORD=$(openssl rand -hex 16); KEY_PASSWORD=$KEYSTORE_PASSWORD; KEY_ALIAS=ultimate-test
+            keytool -genkeypair -keystore /tmp/test.jks -storetype JKS -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 3650 -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" \
+              -dname "CN=Ultimate Test" -noprompt
+            KEYSTORE_BASE64=$(base64 -w0 /tmp/test.jks); rm -f /tmp/test.jks
+          fi
           {
             echo "APP_ID=$TG_APP_ID"
             echo "APP_HASH=\"$TG_APP_HASH\""
