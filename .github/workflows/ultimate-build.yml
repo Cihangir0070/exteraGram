@@ -44,9 +44,11 @@ jobs:
           curl -fsSLO https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar
           cd "$GITHUB_WORKSPACE/TMessagesProj/src"
           CP=/tmp/ul/junit-4.13.2.jar:/tmp/ul/hamcrest-core-1.3.jar
-          javac -encoding UTF-8 -d /tmp/ul/out -cp $CP \
-            $(find main/java/com/cdsoftware -name '*.java') $(find test/java/com/cdsoftware -name '*.java')
-          java -cp /tmp/ul/out:$CP org.junit.runner.JUnitCore com.cdsoftware.ultimate.UltimateCoreTest
+          # Only the pure-JVM sources: files that use Android or Telegram classes are built by Gradle.
+          PURE=$(grep -L -E '^import (android|androidx|org\.telegram)\.' $(find main/java/com/cdsoftware -name '*.java'))
+          javac -encoding UTF-8 -d /tmp/ul/out -cp $CP $PURE $(find test/java/com/cdsoftware -name '*.java')
+          TESTS=$(cd test/java && find com/cdsoftware -name '*Test.java' | sed 's/\.java$//; s#/#.#g')
+          java -cp /tmp/ul/out:$CP org.junit.runner.JUnitCore $TESTS
 
   apk:
     needs: unit-tests
