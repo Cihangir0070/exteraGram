@@ -1,0 +1,122 @@
+# AyuGram Ultimate (working name) — APK build.
+# Runs on demand and on pushes to ultimate/** branches. Never publishes a release:
+# the APK is only uploaded as a workflow artifact for testing.
+#
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   TG_APP_ID, TG_APP_HASH        your own keys from https://my.telegram.org
+#   KEYSTORE_BASE64               base64 of your release .jks
+#   KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD
+#   GOOGLE_SERVICES_JSON          your own Firebase config (replaces exteraGram's)
+# Optional:
+#   MAPS_V2_API                   Google Maps key (location features)
+
+name: Ultimate APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      flavor:
+        description: "Variant to build"
+        default: "assembleLiteArm64Release"
+        type: choice
+        options:
+          - assembleLiteArm64Release
+          - assembleLiteAfatRelease
+          - assembleFullArm64Release
+  push:
+    branches: [ "ultimate/**" ]
+
+concurrency:
+  group: ultimate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Ultimate core tests (pure JVM)
+        run: |
+          mkdir -p /tmp/ul && cd /tmp/ul
+          curl -fsSLO https://repo1.maven.org/maven2/junit/junit/4.13.2/junit-4.13.2.jar
+          curl -fsSLO https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar
+          cd "$GITHUB_WORKSPACE/TMessagesProj/src"
+          CP=/tmp/ul/junit-4.13.2.jar:/tmp/ul/hamcrest-core-1.3.jar
+          javac -encoding UTF-8 -d /tmp/ul/out -cp $CP \
+            $(find main/java/com/cdsoftware -name '*.java') $(find test/java/com/cdsoftware -name '*.java')
+          java -cp /tmp/ul/out:$CP org.junit.runner.JUnitCore com.cdsoftware.ultimate.UltimateCoreTest
+
+  apk:
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk/2* || true
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install NDK and CMake
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "ndk;27.2.12479018" "cmake;3.22.1" "build-tools;36.0.0" "platforms;android-36"
+          pip install "cmake>=4.0,<5"   # build.gradle asks for CMake 4.0.0+
+          echo "cmake.dir=$(dirname $(dirname $(which cmake)))" >> local.properties
+          echo "python.build=$(which python3)" >> local.properties
+
+      - name: Write keys and signing config
+        env:
+          TG_APP_ID: ${{ secrets.TG_APP_ID }}
+          TG_APP_HASH: ${{ secrets.TG_APP_HASH }}
+          MAPS_V2_API: ${{ secrets.MAPS_V2_API }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          test -n "$TG_APP_ID" -a -n "$TG_APP_HASH" || { echo "::error::TG_APP_ID / TG_APP_HASH secrets are missing"; exit 1; }
+          test -n "$KEYSTORE_BASE64" || { echo "::error::KEYSTORE_BASE64 secret is missing"; exit 1; }
+          {
+            echo "APP_ID=$TG_APP_ID"
+            echo "APP_HASH=\"$TG_APP_HASH\""
+            echo "MAPS_V2_API=${MAPS_V2_API:-none}"
+            echo "SIGNING_KEY_STORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "SIGNING_KEY_ALIAS=$KEY_ALIAS"
+            echo "SIGNING_KEY_PASSWORD=$KEY_PASSWORD"
+          } > API_KEYS
+          # build.gradle reads the keystore from this path; renamed in the rebranding step.
+          echo "$KEYSTORE_BASE64" | base64 -d > TMessagesProj/config/exteraGram.jks
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" > TMessagesProj/google-services.json
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON not set — crash reports would go to exteraGram's Firebase project. Set it before sharing any APK."
+          fi
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        run: ./gradlew --no-daemon --stacktrace :TMessagesProj:${{ inputs.flavor || 'assembleLiteArm64Release' }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ultimate-apk-${{ github.sha }}
+          path: TMessagesProj/build/outputs/apk/**/*.apk
+          retention-days: 14
+
+      - name: Remove secrets from workspace
+        if: always()
+        run: rm -f API_KEYS TMessagesProj/config/exteraGram.jks
