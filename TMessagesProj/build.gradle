@@ -110,6 +110,8 @@ android {
         buildConfigField 'int', 'APP_ID', localProperties.getProperty("APP_ID")
         buildConfigField 'String', 'APP_HASH', localProperties.getProperty("APP_HASH")
         buildConfigField 'boolean', 'DEBUG_PRIVATE_VERSION', 'false'
+        // ULTIMATE: CI run number of this build (0 = local build, no self-update)
+        buildConfigField 'int', 'ULTIMATE_BUILD', (project.findProperty('ULTIMATE_BUILD') ?: '0').toString()
 
         // Google Console: https://console.cloud.google.com/google/maps-apis/credentials
         resValue 'string', 'MAPS_V2_API', localProperties.getProperty("MAPS_V2_API")

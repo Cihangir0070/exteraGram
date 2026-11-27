@@ -190,6 +190,34 @@ public class UpdaterUtils {
         });
     }
 
+    // ULTIMATE: install an APK downloaded from this project's GitHub releases
+    public static void installApkFile(Activity context, File apk) {
+        if (context == null || apk == null || !apk.exists()) {
+            return;
+        }
+        if (XiaomiUtilities.isMIUI()) {
+            AndroidUtilities.openForView(apk, "install.apk", "application/vnd.android.package-archive", context, null, false);
+            return;
+        }
+        if (dialog != null && dialog.isShowing()) {
+            return;
+        }
+        showInstallDialog(context);
+        Utilities.globalQueue.postRunnable(() -> {
+            var receiver = register(context, () -> {
+                if (dialog != null) {
+                    dialog.dismiss();
+                    dialog = null;
+                }
+            });
+            installApk(context, apk);
+            Intent intent = receiver.waitIntent();
+            if (intent != null) {
+                context.startActivity(intent);
+            }
+        });
+    }
+
     private static void showInstallDialog(Activity context) {
         LinearLayout linearLayout = new LinearLayout(context);
         linearLayout.setOrientation(LinearLayout.VERTICAL);
