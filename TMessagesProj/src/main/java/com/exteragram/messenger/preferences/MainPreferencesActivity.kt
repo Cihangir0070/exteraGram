@@ -55,7 +55,8 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         FORUM,
         CROWDIN,
         COMMUNITY,
-        SOURCE_CODE;
+        SOURCE_CODE,
+        NEOGRAM_CATEGORY; // ULTIMATE
 
         val id: Int = ordinal + 1
     }
@@ -88,6 +89,8 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         items.add(UItem.asCustomShadow(headerSettingsCell, 198).setId(PreferenceItem.HEADER_CELL.id))
 
         items.add(UItem.asHeader(getString(R.string.Categories)))
+        // ULTIMATE: NeoGram's own settings (Ghost Mode, deleted messages, updates)
+        items.add(uButton(PreferenceItem.NEOGRAM_CATEGORY, "NeoGram", R.drawable.msg_secret, linkAlias = "neogram"))
         items.add(uButton(PreferenceItem.GENERAL_CATEGORY, getString(R.string.General), R.drawable.msg_media, linkAlias = "general"))
         items.add(uButton(PreferenceItem.APPEARANCE_CATEGORY, getString(R.string.Appearance), R.drawable.msg_theme, linkAlias = "appearance"))
         items.add(uButton(PreferenceItem.CHATS_CATEGORY, getString(R.string.SearchAllChatsShort), R.drawable.msg_discussion, linkAlias = "chats"))
@@ -122,6 +125,7 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
             PreferenceItem.CHATS_CATEGORY -> presentFragment(ChatsPreferencesActivity())
             PreferenceItem.PLUGINS_CATEGORY -> presentFragment(PluginsActivity())
             PreferenceItem.OTHER_CATEGORY -> presentFragment(OtherPreferencesActivity())
+            PreferenceItem.NEOGRAM_CATEGORY -> presentFragment(com.cdsoftware.ultimate.ui.NeoGramPreferencesActivity())
             PreferenceItem.CHANNEL -> messagesController.openByUserName(CHANNEL_USERNAME, this, 1)
             PreferenceItem.FORUM -> messagesController.openByUserName(FORUM_USERNAME, this, 1)
             PreferenceItem.COMMUNITY -> {
@@ -133,7 +137,8 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
                 }
             }
             PreferenceItem.CROWDIN -> Browser.openUrl(parentActivity, "https://crowdin.com/project/exteralocales")
-            PreferenceItem.SOURCE_CODE -> Browser.openUrl(parentActivity, "https://github.com/exteraSquad/exteraGram")
+            // ULTIMATE: GPL source offer points to this modified version's repository
+            PreferenceItem.SOURCE_CODE -> Browser.openUrl(parentActivity, "https://github.com/${com.cdsoftware.ultimate.update.UltimateUpdater.REPO}/tree/ultimate/dev")
         }
     }
 

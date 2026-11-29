@@ -1,0 +1,120 @@
+/*
+ * AyuGram Ultimate (working name) — based on exteraGram
+ * (https://github.com/exteraSquad/exteraGram) and AyuGram.
+ * Licensed under the GNU GPL v. 3 or later.
+ */
+
+package com.cdsoftware.ultimate.ui
+
+import android.view.View
+import com.cdsoftware.ultimate.config.cleanTrackingParams
+import com.cdsoftware.ultimate.config.ghostHideOnline
+import com.cdsoftware.ultimate.config.ghostHideRead
+import com.cdsoftware.ultimate.config.ghostHideRecording
+import com.cdsoftware.ultimate.config.ghostHideStories
+import com.cdsoftware.ultimate.config.ghostHideTyping
+import com.cdsoftware.ultimate.config.invalidateGhostPolicy
+import com.cdsoftware.ultimate.config.isGhostModeOn
+import com.cdsoftware.ultimate.config.saveDeletedMessages
+import com.cdsoftware.ultimate.config.switchGhostProfile
+import com.cdsoftware.ultimate.update.UltimateUpdater
+import com.exteragram.messenger.preferences.BasePreferencesActivity
+import org.telegram.messenger.BuildConfig
+import org.telegram.messenger.R
+import org.telegram.messenger.browser.Browser
+import org.telegram.ui.Components.UItem
+import org.telegram.ui.Components.UniversalAdapter
+
+/**
+ * NeoGram's own settings: Ghost Mode, kept deleted messages, link cleaning,
+ * updates and the license notice required by exteraGram's additional terms.
+ * Turkish text is inline for now; it moves to strings.xml with translations later.
+ */
+class NeoGramPreferencesActivity : BasePreferencesActivity() {
+
+    private enum class Item {
+        GHOST_MODE,
+        GHOST_READ,
+        GHOST_ONLINE,
+        GHOST_TYPING,
+        GHOST_RECORDING,
+        GHOST_STORIES,
+        SAVE_DELETED,
+        CLEAN_LINKS,
+        CHECK_UPDATE,
+        SOURCE_CODE,
+        BASED_ON_EXTERA,
+    }
+
+    override fun getTitle(): String = "NeoGram"
+
+    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+        items.add(UItem.asHeader("Gizlilik"))
+        items.add(
+            uCheck(
+                Item.GHOST_MODE, "Ghost Mode", isGhostModeOn,
+                subtext = "Açıkken aşağıda seçtiklerin karşı tarafa gönderilmez",
+                icon = R.drawable.msg_secret,
+            )
+        )
+        if (isGhostModeOn) {
+            items.add(uCheck(Item.GHOST_READ, "Okundu bilgisini gizle", ghostHideRead))
+            items.add(uCheck(Item.GHOST_ONLINE, "Çevrimiçi görünme", ghostHideOnline))
+            items.add(uCheck(Item.GHOST_TYPING, "\"Yazıyor\" gösterme", ghostHideTyping))
+            items.add(uCheck(Item.GHOST_RECORDING, "Ses kaydı ve dosya yükleme göstergesini gizle", ghostHideRecording))
+            items.add(uCheck(Item.GHOST_STORIES, "Hikâye görüntülemeyi gizle", ghostHideStories))
+        }
+        items.add(
+            UItem.asShadow(
+                "Okundu bilgisi gizliyken mesajlar senin telefonunda okunmuş görünür, karşı tarafta okunmamış kalır. " +
+                    "Çevrimiçi gizliyken Telegram bazen mesaj gönderdiğinde seni kısa süre çevrimiçi gösterebilir."
+            )
+        )
+
+        items.add(UItem.asHeader("Mesajlar"))
+        items.add(
+            uCheck(
+                Item.SAVE_DELETED, "Silinen mesajları sakla", saveDeletedMessages,
+                subtext = "Karşı taraf sildiğinde mesaj sende kalır, yanında 🧹 görünür",
+                icon = R.drawable.msg_delete,
+            )
+        )
+        items.add(UItem.asShadow("Yalnızca telefonuna daha önce yüklenmiş mesajlar saklanabilir."))
+
+        items.add(UItem.asHeader("Güvenlik"))
+        items.add(
+            uCheck(
+                Item.CLEAN_LINKS, "Bağlantılardaki takip kodlarını temizle", cleanTrackingParams,
+                subtext = "utm_, fbclid, gclid gibi parametreleri açmadan önce siler",
+                icon = R.drawable.msg_link,
+            )
+        )
+        items.add(UItem.asShadow())
+
+        items.add(UItem.asHeader("Uygulama"))
+        items.add(uButton(Item.CHECK_UPDATE, "Güncellemeleri denetle", R.drawable.msg_retry, value = "Sürüm ${BuildConfig.ULTIMATE_BUILD}"))
+        items.add(uButton(Item.SOURCE_CODE, "Kaynak kodu", R.drawable.msg_link2, value = "GitHub"))
+        items.add(uButton(Item.BASED_ON_EXTERA, "exteraGram tabanlıdır", R.drawable.msg_info, value = "GPL v3"))
+        items.add(UItem.asShadow("NeoGram, exteraGram ve AyuGram'dan türetilmiş, resmî olmayan bir Telegram istemcisidir."))
+    }
+
+    override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+        if (item.id <= 0 || item.id > Item.entries.size) return
+        when (Item.entries[item.id - 1]) {
+            Item.GHOST_MODE -> {
+                switchGhostProfile(if (isGhostModeOn) "normal" else "ghost")
+                listView.adapter.update(true)
+            }
+            Item.GHOST_READ -> toggleBooleanSettingAndRefresh(item) { ghostHideRead = it; invalidateGhostPolicy() }
+            Item.GHOST_ONLINE -> toggleBooleanSettingAndRefresh(item) { ghostHideOnline = it; invalidateGhostPolicy() }
+            Item.GHOST_TYPING -> toggleBooleanSettingAndRefresh(item) { ghostHideTyping = it; invalidateGhostPolicy() }
+            Item.GHOST_RECORDING -> toggleBooleanSettingAndRefresh(item) { ghostHideRecording = it; invalidateGhostPolicy() }
+            Item.GHOST_STORIES -> toggleBooleanSettingAndRefresh(item) { ghostHideStories = it; invalidateGhostPolicy() }
+            Item.SAVE_DELETED -> toggleBooleanSettingAndRefresh(item) { saveDeletedMessages = it }
+            Item.CLEAN_LINKS -> toggleBooleanSettingAndRefresh(item) { cleanTrackingParams = it }
+            Item.CHECK_UPDATE -> UltimateUpdater.check(parentActivity, true)
+            Item.SOURCE_CODE -> Browser.openUrl(parentActivity, "https://github.com/${UltimateUpdater.REPO}/tree/ultimate/dev")
+            Item.BASED_ON_EXTERA -> Browser.openUrl(parentActivity, "https://github.com/exteraSquad/exteraGram")
+        }
+    }
+}

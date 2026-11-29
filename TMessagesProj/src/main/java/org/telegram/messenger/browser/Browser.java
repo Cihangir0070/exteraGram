@@ -372,6 +372,19 @@ public class Browser {
         if (!keepWebAuthTokens) {
             uri = withoutWebAuthTokens(uri);
         }
+        // ULTIMATE: strip tracking parameters (utm_*, fbclid, ...) from web links
+        try {
+            String scheme = uri.getScheme();
+            if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                String original = uri.toString();
+                String cleaned = com.cdsoftware.ultimate.config.UltimateConfig.cleanLink(original);
+                if (cleaned != null && !cleaned.equals(original)) {
+                    uri = Uri.parse(cleaned);
+                }
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
         final int currentAccount = UserConfig.selectedAccount;
         boolean[] forceBrowser = new boolean[]{false};
         boolean internalUri = isInternalUri(uri, forceBrowser);

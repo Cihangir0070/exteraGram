@@ -35,6 +35,12 @@ var ghostToggleInDrawer by BooleanPref(true, "ult_ghostToggleInDrawer")
 var ghostMarkReadAfterSend by BooleanPref(true, "ult_ghostMarkReadAfterSend")
 var ghostOfflineAfterSend by BooleanPref(false, "ult_ghostOfflineAfterSend")
 private var ghostRulesJson by StringPref("", "ult_ghostRules")
+// What the "Ghost" profile hides. Each can be turned off on its own.
+var ghostHideRead by BooleanPref(true, "ult_ghostHideRead")
+var ghostHideOnline by BooleanPref(true, "ult_ghostHideOnline")
+var ghostHideTyping by BooleanPref(true, "ult_ghostHideTyping")
+var ghostHideRecording by BooleanPref(true, "ult_ghostHideRecording")
+var ghostHideStories by BooleanPref(true, "ult_ghostHideStories")
 
 // ---- 2. Message management (Ayu message history) ----
 var saveDeletedMessages by BooleanPref(true, "ult_saveDeletedMessages")
@@ -74,6 +80,7 @@ private data class StoredRule(
  */
 fun init() {
     ghostActiveProfile; ghostToggleInDrawer; ghostMarkReadAfterSend; ghostOfflineAfterSend; ghostRulesJson
+    ghostHideRead; ghostHideOnline; ghostHideTyping; ghostHideRecording; ghostHideStories
     saveDeletedMessages; saveEditedMessages; saveMediaInHistory; saveHistoryForBots
     deletedMark; editedMark; regexFiltersEnabled
     downloadMaxParallel; downloadAutoRetry; downloadSkipDuplicates; downloadTreeUri; downloadCentreButtonInChat
@@ -105,10 +112,30 @@ fun ghostPolicy(): GhostPolicy {
         // A corrupt rule set must never block sending: fall back to profile defaults.
         FileLog.e(e)
     }
+    p.addProfile(
+        GhostPolicy.Profile(
+            "ghost", "Ghost", mapOf(
+                Packet.READ to !ghostHideRead,
+                Packet.ONLINE to !ghostHideOnline,
+                Packet.TYPING to !ghostHideTyping,
+                Packet.RECORDING to !ghostHideRecording,
+                Packet.UPLOAD to !ghostHideRecording,
+                Packet.STORY_VIEW to !ghostHideStories,
+            )
+        )
+    )
     p.activate(ghostActiveProfile)
     policyCache = p
     return p
 }
+
+/** Call after changing any ghostHide* option so the next packet uses it. */
+fun invalidateGhostPolicy() {
+    policyCache = null
+}
+
+val isGhostModeOn: Boolean
+    get() = ghostActiveProfile == "ghost"
 
 fun setGhostDialogRule(dialogId: Long, packet: Packet, rule: Rule) = editRules { rules ->
     rules.removeAll { it.target == dialogId.toString() && it.packet == packet.name }
