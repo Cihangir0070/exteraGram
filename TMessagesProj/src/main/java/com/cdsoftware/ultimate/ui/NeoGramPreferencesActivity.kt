@@ -44,6 +44,7 @@ class NeoGramPreferencesActivity : BasePreferencesActivity() {
         CHECK_UPDATE,
         SOURCE_CODE,
         BASED_ON_EXTERA,
+        TRANSFER,
     }
 
     override fun getTitle(): String = "NeoGram"
@@ -81,6 +82,15 @@ class NeoGramPreferencesActivity : BasePreferencesActivity() {
         )
         items.add(UItem.asShadow("Yalnızca telefonuna daha önce yüklenmiş mesajlar saklanabilir."))
 
+        items.add(UItem.asHeader("Araçlar"))
+        items.add(
+            uButton(
+                Item.TRANSFER, "Kanal Aktarma", R.drawable.msg_forward,
+                subtext = "Bir kanaldaki mesajları başka bir kanala toplu aktar",
+            )
+        )
+        items.add(UItem.asShadow())
+
         items.add(UItem.asHeader("Güvenlik"))
         items.add(
             uCheck(
@@ -115,6 +125,7 @@ class NeoGramPreferencesActivity : BasePreferencesActivity() {
             Item.CHECK_UPDATE -> UltimateUpdater.check(parentActivity, true)
             Item.SOURCE_CODE -> Browser.openUrl(parentActivity, "https://github.com/${UltimateUpdater.REPO}/tree/ultimate/dev")
             Item.BASED_ON_EXTERA -> Browser.openUrl(parentActivity, "https://github.com/exteraSquad/exteraGram")
+            Item.TRANSFER -> presentFragment(TransferActivity())
         }
     }
 }

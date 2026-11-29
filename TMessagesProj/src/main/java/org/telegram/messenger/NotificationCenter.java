@@ -45,6 +45,8 @@ public class NotificationCenter {
     public static final int messagesDeleted = totalEvents++;
     // ULTIMATE: args = (Long dialogId, ArrayList<Integer> messageIds) kept after a remote delete
     public static final int ultimateMessagesMarkedDeleted = totalEvents++;
+    // ULTIMATE: global — channel transfer jobs changed (no args)
+    public static final int ultimateTransferChanged = totalEvents++;
     public static final int historyCleared = totalEvents++;
     public static final int messagesRead = totalEvents++;
     public static final int threadMessagesRead = totalEvents++;
