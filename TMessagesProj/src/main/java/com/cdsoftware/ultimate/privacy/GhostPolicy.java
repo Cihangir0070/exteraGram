@@ -39,6 +39,24 @@ public final class GhostPolicy {
 
     public enum DialogType { USER, GROUP, CHANNEL, BOT }
 
+    /**
+     * Maps MessagesController.sendTyping action ids to the packet that governs them.
+     * Returns null for actions that must always go out: 2 (cancel — otherwise a
+     * stale "typing…" can stick on the other side) and 11/12 (emoji interactions).
+     */
+    public static Packet forTypingAction(int action) {
+        switch (action) {
+            case 1: case 7:
+                return Packet.RECORDING;
+            case 3: case 4: case 5: case 8: case 9:
+                return Packet.UPLOAD;
+            case 0: case 6: case 10:
+                return Packet.TYPING;
+            default:
+                return null;
+        }
+    }
+
     /** Tri-state override. INHERIT falls through to the next level. */
     public enum Rule { INHERIT, SEND, HIDE }
 

@@ -68,6 +68,15 @@ public class UltimateCoreTest {
         assertTrue(p.shouldSend(1L, DialogType.USER, Packet.TYPING));
     }
 
+    @Test public void typingActionMapping() {
+        assertEquals(Packet.TYPING, GhostPolicy.forTypingAction(0));
+        assertEquals(Packet.RECORDING, GhostPolicy.forTypingAction(1));
+        assertEquals(Packet.RECORDING, GhostPolicy.forTypingAction(7));
+        assertEquals(Packet.UPLOAD, GhostPolicy.forTypingAction(4));
+        assertEquals("cancel always goes out", null, GhostPolicy.forTypingAction(2));
+        assertEquals("emoji interaction always goes out", null, GhostPolicy.forTypingAction(11));
+    }
+
     // ---------- LinkCleaner ----------
 
     private final LinkCleaner c = new LinkCleaner();
