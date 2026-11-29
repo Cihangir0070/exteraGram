@@ -298,7 +298,7 @@ public final class ChannelTransferEngine {
         int floodWait;
     }
 
-    private static Result call(int account, TLObject req) throws InterruptedException {
+    private static Result call(int account, TLObject req) {
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<Result> out = new AtomicReference<>(new Result());
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
@@ -313,7 +313,14 @@ public final class ChannelTransferEngine {
             out.set(r);
             latch.countDown();
         });
-        if (!latch.await(120, TimeUnit.SECONDS)) {
+        boolean done;
+        try {
+            done = latch.await(120, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            done = false;
+        }
+        if (!done) {
             Result r = new Result();
             r.error = "zaman aşımı";
             return r;
