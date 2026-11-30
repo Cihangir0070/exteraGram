@@ -86,13 +86,21 @@ public class TransferService extends Service implements NotificationCenter.Notif
                 sent += j.sent;
             }
         }
-        if (running == 0) return false;
+        int downloads = 0;
+        int savedFiles = 0;
+        for (com.cdsoftware.ultimate.download.DownloadCenter.Job d : com.cdsoftware.ultimate.download.DownloadCenter.get().jobs()) {
+            if (d.status == com.cdsoftware.ultimate.download.DownloadCenter.Status.RUNNING) {
+                downloads++;
+                savedFiles += d.saved;
+            }
+        }
+        if (running == 0 && downloads == 0) return false;
         if (builder == null) {
             NotificationsController.checkOtherNotificationsChannel();
             builder = new NotificationCompat.Builder(ApplicationLoader.applicationContext);
             builder.setSmallIcon(android.R.drawable.stat_sys_upload);
             builder.setChannelId(NotificationsController.OTHER_NOTIFICATIONS_CHANNEL);
-            builder.setContentTitle("Montengram · Kanal Aktarma");
+            builder.setContentTitle("Montengram");
             builder.setOngoing(true);
             builder.setOnlyAlertOnce(true);
             builder.setProgress(0, 0, true);
@@ -103,7 +111,13 @@ public class TransferService extends Service implements NotificationCenter.Notif
                         android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT));
             }
         }
-        builder.setContentText((running == 1 ? "1 aktarma sürüyor" : running + " aktarma sürüyor") + " · " + sent + " mesaj aktarıldı");
+        StringBuilder text = new StringBuilder();
+        if (running > 0) text.append(running).append(" aktarma · ").append(sent).append(" mesaj aktarıldı");
+        if (downloads > 0) {
+            if (text.length() > 0) text.append(" — ");
+            text.append(downloads).append(" indirme · ").append(savedFiles).append(" dosya kaydedildi");
+        }
+        builder.setContentText(text.toString());
         try {
             if (first) {
                 startForeground(NOTIFICATION_ID, builder.build());

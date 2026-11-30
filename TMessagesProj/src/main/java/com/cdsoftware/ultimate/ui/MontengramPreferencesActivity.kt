@@ -48,6 +48,7 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         TRANSFER,
         GHOST_RULES,
         SAVE_EDITED,
+        DOWNLOADS,
     }
 
     override fun getTitle(): String = "Montengram"
@@ -100,6 +101,12 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
                 subtext = "Bir kanaldaki mesajları başka bir kanala toplu aktar",
             )
         )
+        items.add(
+            uButton(
+                Item.DOWNLOADS, "İndirme Merkezi", R.drawable.msg_download,
+                subtext = "Bir sohbetin fotoğraf, video ve dosyalarını toplu indir",
+            )
+        )
         items.add(UItem.asShadow())
 
         items.add(UItem.asHeader("Güvenlik"))
@@ -139,6 +146,7 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             Item.TRANSFER -> presentFragment(TransferActivity())
             Item.GHOST_RULES -> presentFragment(GhostRulesActivity())
             Item.SAVE_EDITED -> toggleBooleanSettingAndRefresh(item) { saveEditedMessages = it }
+            Item.DOWNLOADS -> presentFragment(DownloadCenterActivity())
         }
     }
 }
