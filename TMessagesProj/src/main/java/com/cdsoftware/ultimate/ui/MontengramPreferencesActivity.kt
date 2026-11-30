@@ -49,6 +49,7 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         GHOST_RULES,
         SAVE_EDITED,
         DOWNLOADS,
+        BLOCK_WATCH,
     }
 
     override fun getTitle(): String = "Montengram"
@@ -70,6 +71,14 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             items.add(uCheck(Item.GHOST_STORIES, "Hikâye görüntülemeyi gizle", ghostHideStories))
         }
         items.add(uButton(Item.GHOST_RULES, "Kişiye özel kurallar", R.drawable.msg_contacts, subtext = "Belirli sohbetlerde farklı davran"))
+        val newBlocks = com.cdsoftware.ultimate.contacts.BlockWatch.unseenLikely(currentAccount)
+        items.add(
+            uButton(
+                Item.BLOCK_WATCH, "Beni engelleyenler", R.drawable.msg_block,
+                value = if (newBlocks > 0) "$newBlocks yeni" else null,
+                subtext = "Seni engellemiş olabilecek kişileri gösterir",
+            )
+        )
         items.add(
             UItem.asShadow(
                 "Okundu bilgisi gizliyken mesajlar senin telefonunda okunmuş görünür, karşı tarafta okunmamış kalır. " +
@@ -147,6 +156,7 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             Item.GHOST_RULES -> presentFragment(GhostRulesActivity())
             Item.SAVE_EDITED -> toggleBooleanSettingAndRefresh(item) { saveEditedMessages = it }
             Item.DOWNLOADS -> presentFragment(DownloadCenterActivity())
+            Item.BLOCK_WATCH -> presentFragment(BlockWatchActivity())
         }
     }
 }

@@ -381,6 +381,7 @@ public class ApplicationLoader extends Application implements Provider {
         try {
             com.cdsoftware.ultimate.config.UltimateConfig.init();
             com.cdsoftware.ultimate.history.UltimateHistory.init();
+            com.cdsoftware.ultimate.contacts.BlockWatch.autoScanLater();
         } catch (Throwable e) {
             FileLog.e(e);
         }

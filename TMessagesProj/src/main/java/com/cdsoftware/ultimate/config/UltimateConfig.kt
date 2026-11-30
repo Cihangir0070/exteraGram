@@ -37,6 +37,7 @@ var ghostOfflineAfterSend by BooleanPref(false, "ult_ghostOfflineAfterSend")
 private var ghostRulesJson by StringPref("", "ult_ghostRules")
 // What the "Ghost" profile hides. Each can be turned off on its own.
 var ghostHideRead by BooleanPref(true, "ult_ghostHideRead")
+var blockWatch by BooleanPref(true, "ult_blockWatch")
 var ghostHideOnline by BooleanPref(true, "ult_ghostHideOnline")
 var ghostHideTyping by BooleanPref(true, "ult_ghostHideTyping")
 var ghostHideRecording by BooleanPref(true, "ult_ghostHideRecording")
