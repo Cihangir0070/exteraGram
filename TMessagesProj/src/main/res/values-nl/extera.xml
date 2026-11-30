@@ -10,7 +10,7 @@
 
 -->
 <resources>
-    <string name="Preferences">exteraGram Voorkeuren</string>
+    <string name="Preferences">Montengram Voorkeuren</string>
     <!-- Main Menu -->
     <string name="Crowdin">Vertalen</string>
     <string name="Categories">Categorieën</string>
@@ -35,7 +35,7 @@
     <string name="WeatherPill">Weer</string>
     <string name="WeatherSettingsInfo">Kies hoe de locatie voor de weergave van het weer in zoekopdrachten wordt bepaald.</string>
     <string name="WeatherLocation">Locatiedetectie</string>
-    <string name="WeatherLocationPermissionNo">exteraGram heeft toegang tot je locatie nodig om het huidige weer weer te geven.</string>
+    <string name="WeatherLocationPermissionNo">Montengram heeft toegang tot je locatie nodig om het huidige weer weer te geven.</string>
     <string name="WeatherLocationPermissionGrant">Toestemming verlenen</string>
     <string name="WeatherLocationServicesEnable">Locatie inschakelen</string>
     <string name="WeatherPillTopInfo">Instellingen voor de weerwidget voor de Pillenstack.</string>
@@ -343,7 +343,7 @@
     <string name="PauseOnMinimize">Automatisch pauzeren</string>
     <string name="PauseOnMinimizeVoice">Spraak</string>
     <string name="PauseOnMinimizeRound">Rond</string>
-    <string name="PauseOnMinimizeInfo">Pauzeert media-afspelen wanneer het apparaat is vergrendeld of exteraGram is geminimaliseerd.</string>
+    <string name="PauseOnMinimizeInfo">Pauzeert media-afspelen wanneer het apparaat is vergrendeld of Montengram is geminimaliseerd.</string>
     <string name="SwipeToPip">Veeg naar PiP</string>
     <string name="UnmuteWithVolumeButtons">Video\'s dempen opheffen met volumeknoppen</string>
     <string name="UnmuteWithVolumeButtonsInfo">Door op een volumeknop te drukken wordt de video gedempt in plaats van het systeemvolume te wijzigen.</string>
@@ -371,8 +371,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">Account verwijderen</string>
     <string name="ResetSettings">Instellingen resetten</string>
-    <string name="ResetPreferences">**exteraGram**-voorkeuren zijn gereset.</string>
-    <string name="ResetPreferencesInfo">Weet je zeker dat je **alle** exteraGram-voorkeuren wilt resetten naar de standaardwaarden?</string>
+    <string name="ResetPreferences">**Montengram**-voorkeuren zijn gereset.</string>
+    <string name="ResetPreferencesInfo">Weet je zeker dat je **alle** Montengram-voorkeuren wilt resetten naar de standaardwaarden?</string>
     <!-- Donates -->
     <string name="SupportDevelopment">Ontwikkeling ondersteunen</string>
     <string name="SupportDevelopmentInfo">Door het project te ondersteunen, draag je niet alleen bij aan de ontwikkeling, maar ontvang je ook een unieke badge.</string>
@@ -392,7 +392,7 @@
     <string name="BoostyInfo">Ondersteun **exteraGram** actief op **Boosty**.</string>
     <string name="BoostyInfo2">Bedankt voor je steun!</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">Plugin-installatie is alleen beschikbaar in de **Volledige** versie van **exteraGram**.</string>
+    <string name="PluginsNotSupported">Plugin-installatie is alleen beschikbaar in de **Volledige** versie van **Montengram**.</string>
     <string name="PluginsEngine">Plugin-engine</string>
     <string name="EnablePluginsEngine">Plugin-engine inschakelen</string>
     <string name="PluginsInfo">Je kunt plugins vinden op @exteraPlugins.</string>
@@ -480,7 +480,7 @@
     <string name="AreYouSureToLogin">Weet je zeker dat je op een ander apparaat wilt inloggen op dit account?</string>
     <!-- AdBlock -->
     <string name="PageBlocked">Pagina geblokkeerd</string>
-    <string name="PageBlockedDescription">exteraGram heeft het laden van de volgende pagina voorkomen:\n**%1$s**</string>
+    <string name="PageBlockedDescription">Montengram heeft het laden van de volgende pagina voorkomen:\n**%1$s**</string>
     <string name="PageBlockedGoBack">Terug</string>
     <!-- Other -->
     <string name="SetAsBadge">Instellen als badge</string>

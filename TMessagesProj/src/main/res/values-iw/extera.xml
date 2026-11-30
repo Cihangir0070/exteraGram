@@ -10,7 +10,7 @@
 
 -->
 <resources>
-    <string name="Preferences">העדפות של exteraGram</string>
+    <string name="Preferences">העדפות של Montengram</string>
     <!-- Main Menu -->
     <string name="Links">קישורים</string>
     <string name="Crowdin">תרגום</string>
@@ -37,7 +37,7 @@
     <string name="WeatherPill">מזג אוויר</string>
     <string name="WeatherSettingsInfo">בחר כיצד לקבוע את המיקום עבור תצוגת מזג האוויר בחיפוש.</string>
     <string name="WeatherLocation">זיהוי מיקום</string>
-    <string name="WeatherLocationPermissionNo">ל-exteraGram יש גישה למיקומך כדי להציג את מזג האוויר הנוכחי.</string>
+    <string name="WeatherLocationPermissionNo">ל-Montengram יש גישה למיקומך כדי להציג את מזג האוויר הנוכחי.</string>
     <string name="WeatherLocationPermissionGrant">הענקת הרשאה</string>
     <string name="WeatherLocationServicesEnable">הפעל מיקום</string>
     <string name="WeatherPillTopInfo">הגדרות ווידג\'ט מזג אוויר עבור Pill Stack.</string>
@@ -435,7 +435,7 @@
     <string name="PauseOnMinimizeVideo">וידאו</string>
     <string name="PauseOnMinimizeVoice">קול</string>
     <string name="PauseOnMinimizeRound">מעוגל</string>
-    <string name="PauseOnMinimizeInfo">משהה את הפעלת המדיה כאשר המכשיר נעול או כאשר exteraGram ממוזער.</string>
+    <string name="PauseOnMinimizeInfo">משהה את הפעלת המדיה כאשר המכשיר נעול או כאשר Montengram ממוזער.</string>
     <string name="SwipeToPip">החלקה ל-PIP (מרובע קטן)</string>
     <string name="UnmuteWithVolumeButtons">בטל השתקת סרטונים עם כפתורי הווליום</string>
     <string name="UnmuteWithVolumeButtonsInfo">לחיצה על כפתור עוצמת קול תבטל את השתקת הווידאו במקום לשנות את עוצמת הקול של המערכת.</string>
@@ -463,8 +463,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">מחק חשבון</string>
     <string name="ResetSettings">אפס הגדרות</string>
-    <string name="ResetPreferences">העדפות **exteraGram** אופסו.</string>
-    <string name="ResetPreferencesInfo">האם אתה בטוח שברצונך לאפס את **כל** העדפות exteraGram לברירת המחדל שלהן?</string>
+    <string name="ResetPreferences">העדפות **Montengram** אופסו.</string>
+    <string name="ResetPreferencesInfo">האם אתה בטוח שברצונך לאפס את **כל** העדפות Montengram לברירת המחדל שלהן?</string>
     <!-- Donates -->
     <string name="SupportDevelopment">תמוך בפיתוח</string>
     <string name="SupportDevelopmentInfo">על ידי תמיכה בפרויקט, אתם לא רק תורמים לפיתוחו אלא גם מקבלים תג ייחודי.</string>
@@ -484,7 +484,7 @@
     <string name="BoostyInfo">תמכו באופן פעיל ב- **exteraGram** ב- **Boosty**.</string>
     <string name="BoostyInfo2">תודה על תמיכתך!</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">התקנת תוספים זמינה רק בגרסה המלאה של exteraGram.</string>
+    <string name="PluginsNotSupported">התקנת תוספים זמינה רק בגרסה המלאה של Montengram.</string>
     <string name="Plugins">תוספים</string>
     <string name="PluginsEngine">מנוע תוספים</string>
     <string name="EnablePluginsEngine">הפעלת מנוע תוספים</string>
@@ -601,7 +601,7 @@
     <string name="AreYouSureToLogin">האם אתה בטוח שאתה רוצה להתחבר לחשבון זה ממכשיר אחר?</string>
     <!-- AdBlock -->
     <string name="PageBlocked">הדף חסום</string>
-    <string name="PageBlockedDescription">exteraGram מנע את טעינת הדף הבא:\n**%1$s**</string>
+    <string name="PageBlockedDescription">Montengram מנע את טעינת הדף הבא:\n**%1$s**</string>
     <string name="PageBlockedGoBack">חזור</string>
     <string name="BlockAds">חסום פרסומות</string>
     <string name="BlockedRequests_one">%1$d נחסם</string>

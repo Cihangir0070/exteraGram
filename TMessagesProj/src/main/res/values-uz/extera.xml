@@ -10,7 +10,7 @@
 
 -->
 <resources>
-    <string name="Preferences">exteraGram parametrlari</string>
+    <string name="Preferences">Montengram parametrlari</string>
     <!-- Main Menu -->
     <string name="Links">Havolalar</string>
     <string name="Categories">Turkum</string>
@@ -32,7 +32,7 @@
     <string name="WeatherPill">Ob-havo</string>
     <string name="WeatherSettingsInfo">Ob-havo ma’lumotlarini olish uchun joylashuvni aniqlash usulini tanlang</string>
     <string name="WeatherLocation">Joylashuvni aniqlash</string>
-    <string name="WeatherLocationPermissionNo">Ob-havoni koʻrsatish uchun exteraGram sizning joylashuvingizni talab qiladi</string>
+    <string name="WeatherLocationPermissionNo">Ob-havoni koʻrsatish uchun Montengram sizning joylashuvingizni talab qiladi</string>
     <string name="WeatherLocationPermissionGrant">Ruxsat berish</string>
     <string name="WeatherLocationServicesEnable">Joylashuvni yoqish</string>
     <string name="WeatherPillTopInfo">Vidjetlar yigʻini uchun ob-havo vidjetlari sozlamalari</string>
@@ -400,7 +400,7 @@
     <string name="PauseOnMinimize">Avto-pauza</string>
     <string name="PauseOnMinimizeVoice">Ovoz</string>
     <string name="PauseOnMinimizeRound">Davra</string>
-    <string name="PauseOnMinimizeInfo">Qurilma qulflanganda yoki exteraGram minimallashtirilganda media ijrosini toʻxtatadi.</string>
+    <string name="PauseOnMinimizeInfo">Qurilma qulflanganda yoki Montengram minimallashtirilganda media ijrosini toʻxtatadi.</string>
     <string name="SwipeToPip">PiP ga o\'zgartirish</string>
     <string name="UnmuteWithVolumeButtons">Ovoz tugmalari bilan videolarni ovozini yoqish</string>
     <string name="UnmuteWithVolumeButtonsInfo">Ovoz tugmasini bosish tizim ovozini oʻzgartirmay, video ovozini yoqadi.</string>
@@ -427,8 +427,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">Hisobni o‘chirish</string>
     <string name="ResetSettings">Sozlamalarni asliga qaytarish</string>
-    <string name="ResetPreferences">**exteraGram** sozlanishlari tiklandi.</string>
-    <string name="ResetPreferencesInfo">**Barcha** exteraGram sozlamalarini standart holatga qaytarishni xohlaysizmi?</string>
+    <string name="ResetPreferences">**Montengram** sozlanishlari tiklandi.</string>
+    <string name="ResetPreferencesInfo">**Barcha** Montengram sozlamalarini standart holatga qaytarishni xohlaysizmi?</string>
     <!-- Donates -->
     <string name="SupportDevelopment">Loyihani qollab quvatlash</string>
     <string name="SupportDevelopmentInfo">Loyihani qoʻllab-quvvatlash orqali siz nafaqat uning rivojlanishiga hissa qoʻshasiz, balki noyob belgiga ega boʻlasiz.</string>
@@ -448,7 +448,7 @@
     <string name="BoostyInfo">**exteraGram** ni **Boosty** da faol qoʻllab-quvvatlang.</string>
     <string name="BoostyInfo2">Qoʻllab-quvvatlaganingiz uchun rahmat!</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">Plagin oʻrnatish faqat **exteraGram** ning **Toʻliq** versiyasida mavjud.</string>
+    <string name="PluginsNotSupported">Plagin oʻrnatish faqat **Montengram** ning **Toʻliq** versiyasida mavjud.</string>
     <string name="Plugins">Plaginlar</string>
     <string name="PluginsEngine">Plagin dvigateli</string>
     <string name="EnablePluginsEngine">Plagin dvigatelini yoqish</string>

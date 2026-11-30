@@ -13,7 +13,7 @@
 
 <resources>
     <string name="exteraAppName" translatable="false">Montengram</string>
-    <string name="Preferences">Настройки exteraGram</string>
+    <string name="Preferences">Настройки Montengram</string>
 
     <!-- Главное меню -->
     <string name="Links">Ссылки</string>
@@ -45,7 +45,7 @@
     <string name="WeatherPill">Погода</string>
     <string name="WeatherSettingsInfo">Выберите способ определения местоположения для получения данных о погоде.</string>
     <string name="WeatherLocation">Определение местоположения</string>
-    <string name="WeatherLocationPermissionNo">Для отображения погоды exteraGram требуется доступ к вашей геопозиции.</string>
+    <string name="WeatherLocationPermissionNo">Для отображения погоды Montengram требуется доступ к вашей геопозиции.</string>
     <string name="WeatherLocationPermissionGrant">Предоставить доступ</string>
     <string name="WeatherLocationServicesEnable">Включить геолокацию</string>
     <string name="WeatherPillTopInfo">Настройки виджета погоды для Pill Stack.</string>
@@ -601,7 +601,7 @@
     <string name="UnmuteWithVolumeButtonsInfo">Нажатие кнопки громкости будет включать звук в видео вместо изменения системной громкости.</string>
 
     <!-- Плагины -->
-    <string name="PluginsNotSupported">Установка плагинов доступна только в **Full**-версии **exteraGram**.</string>
+    <string name="PluginsNotSupported">Установка плагинов доступна только в **Full**-версии **Montengram**.</string>
     <string name="Plugins">Плагины</string>
     <string name="PluginsEngine">Система плагинов</string>
     <string name="EnablePluginsEngine">Включить систему плагинов</string>
@@ -623,7 +623,7 @@
     <string name="PluginCatalogGitRepository">Git-репозиторий</string>
     <string name="PluginCatalogGitLinkHint">github.com/user/repo</string>
     <string name="PluginCatalogGitLoadFailed">Не удалось загрузить репозиторий. Проверьте ссылку и попробуйте ещё раз.</string>
-    <string name="PluginCatalogGitUnsupported">Для этого репозитория нужна более новая версия exteraGram.</string>
+    <string name="PluginCatalogGitUnsupported">Для этого репозитория нужна более новая версия Montengram.</string>
     <string name="PluginCatalogOpenRepository">Открыть репозиторий</string>
     <string name="PluginCatalogRepositoryAdded">**%1$s** добавлен в репозитории.</string>
     <string name="PluginCatalogRepositoryRemoved">**%1$s** удалён из репозиториев.</string>
@@ -960,8 +960,8 @@
     <string name="AnalyticsInfo">Когда эти опции включены, данные об устройстве собираются и отправляются в Google Analytics и Crashlytics, что позволяет нам вести статистику использования и отслеживать ошибки в приложении. \n\nОднако если опции выключены, сбор данных прекращается, а отправленные данные мгновенно удаляются.</string>
     <string name="DeleteAccount">Удалить аккаунт</string>
     <string name="ResetSettings">Сбросить настройки</string>
-    <string name="ResetPreferences">Настройки **exteraGram** были сброшены.</string>
-    <string name="ResetPreferencesInfo">Вы уверены, что хотите сбросить **все** настройки exteraGram до стандартных?</string>
+    <string name="ResetPreferences">Настройки **Montengram** были сброшены.</string>
+    <string name="ResetPreferencesInfo">Вы уверены, что хотите сбросить **все** настройки Montengram до стандартных?</string>
 
     <!-- Вход и QR -->
     <string name="LoginQrTitle">Вход по QR-коду</string>
@@ -974,7 +974,7 @@
 
     <!-- Блокировщик рекламы -->
     <string name="PageBlocked">Страница заблокирована</string>
-    <string name="PageBlockedDescription">exteraGram предотвратил загрузку следующей страницы:\n**%1$s**</string>
+    <string name="PageBlockedDescription">Montengram предотвратил загрузку следующей страницы:\n**%1$s**</string>
     <string name="PageBlockedGoBack">Назад</string>
     <string name="BlockAds">Блокировка рекламы</string>
     <string name="BlockedRequests_one">%1$d заблокировано</string>
@@ -1106,7 +1106,7 @@
     <string name="MakeDonation">Сделать пожертвование</string>
     <string name="DonateApp">Карта, СБП или криптовалюта</string>
     <string name="DonateAppInfo">Оплатите %1$s картой, по СБП или криптовалютой.</string>
-    <string name="SupportBannerTitle">Поддержите exteraGram</string>
+    <string name="SupportBannerTitle">Поддержите Montengram</string>
     <string name="SupportBannerInfo">Получите номерной значок и другие бонусы.</string>
     <string name="SupportBannerButton">Поддержать</string>
     <string name="SupportBannerBadge">Ваш значок — %1$s.</string>
@@ -1123,11 +1123,11 @@
     <string name="SupporterBadgeReset">Сбросить значок</string>
     <string name="SupporterBadgeName">Стрелка %1$s</string>
     <string name="SupporterBadgeNameCustom">Значок %1$s</string>
-    <string name="SupporterOtherTitle">**%1$s** поддерживает exteraGram</string>
+    <string name="SupporterOtherTitle">**%1$s** поддерживает Montengram</string>
     <string name="SupporterOtherSubtitle">Поддержавшие получают:</string>
     <string name="SupporterHowToGet">Как получить</string>
     <string name="SupporterPerkBadge">Номерной значок</string>
-    <string name="SupporterPerkBadgeInfo">Значок с вашим номером рядом с именем, его видят все в exteraGram.</string>
+    <string name="SupporterPerkBadgeInfo">Значок с вашим номером рядом с именем, его видят все в Montengram.</string>
     <string name="SupporterPerkNowPlaying">Сейчас играет</string>
     <string name="SupporterPerkNowPlayingInfo">Показывайте в профиле трек, который играет в Last.fm или stats.fm.</string>
     <string name="SupporterPerkRegDate">Даты регистрации</string>

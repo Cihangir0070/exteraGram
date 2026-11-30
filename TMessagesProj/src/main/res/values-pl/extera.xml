@@ -10,7 +10,7 @@
 
 -->
 <resources>
-    <string name="Preferences">Ustawienia exteraGram</string>
+    <string name="Preferences">Ustawienia Montengram</string>
     <!-- Main Menu -->
     <string name="Links">Linki</string>
     <string name="Crowdin">Tłumacz</string>
@@ -38,7 +38,7 @@
     <string name="WeatherPill">Pogoda</string>
     <string name="WeatherSettingsInfo">Wybierz sposób ustalania lokalizacji dla pogody wyświetlanej w wyszukiwarce.</string>
     <string name="WeatherLocation">Wykrywanie lokalizacji</string>
-    <string name="WeatherLocationPermissionNo">exteraGram potrzebuje dostępu do Twojej lokalizacji, aby wyświetlać aktualną pogodę.</string>
+    <string name="WeatherLocationPermissionNo">Montengram potrzebuje dostępu do Twojej lokalizacji, aby wyświetlać aktualną pogodę.</string>
     <string name="WeatherLocationPermissionGrant">Przyznaj uprawnienia</string>
     <string name="WeatherLocationServicesEnable">Włącz usługi lokalizacyjne</string>
     <string name="WeatherPillTopInfo">Ustawienia widżetu pogody w stosie pigułek.</string>
@@ -438,7 +438,7 @@
     <string name="PauseOnMinimizeVideo">Wideo</string>
     <string name="PauseOnMinimizeVoice">Głos</string>
     <string name="PauseOnMinimizeRound">Okrągły</string>
-    <string name="PauseOnMinimizeInfo">Odtwarzanie multimediów zostanie wstrzymane, gdy urządzenie zostanie zablokowane lub exteraGram zminimalizowany.</string>
+    <string name="PauseOnMinimizeInfo">Odtwarzanie multimediów zostanie wstrzymane, gdy urządzenie zostanie zablokowane lub Montengram zminimalizowany.</string>
     <string name="SwipeToPip">Przesuń do PiP (obraz w obrazie)</string>
     <string name="UnmuteWithVolumeButtons">Wyłącz wyciszenie filmów za pomocą przycisków głośności</string>
     <string name="UnmuteWithVolumeButtonsInfo">Naciśnięcie przycisku głośności spowoduje wyłączenie wyciszenia wideo zamiast zmiany głośności systemu.</string>
@@ -466,8 +466,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">Usuń konto</string>
     <string name="ResetSettings">Zresetuj ustawienia</string>
-    <string name="ResetPreferences">Ustawienia **exteraGram** zostały zresetowane.</string>
-    <string name="ResetPreferencesInfo">Czy na pewno chcesz przywrócić **wszystkie** ustawienia exteraGram do wartości domyślnych?</string>
+    <string name="ResetPreferences">Ustawienia **Montengram** zostały zresetowane.</string>
+    <string name="ResetPreferencesInfo">Czy na pewno chcesz przywrócić **wszystkie** ustawienia Montengram do wartości domyślnych?</string>
     <!-- Donates -->
     <string name="SupportDevelopment">Wspieraj rozwój</string>
     <string name="SupportDevelopmentInfo">Poprzez wsparcie projektu, nie tylko przyczyniasz się do jego rozwoju, ale także otrzymujesz unikalną odznakę.</string>
@@ -487,7 +487,7 @@
     <string name="BoostyInfo">Wspieraj aktywnie **exteraGram** w serwisie **Boosty**.</string>
     <string name="BoostyInfo2">Dziękujemy za wsparcie!</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">Instalacja wtyczek jest dostępna tylko w **pełnej** wersji aplikacji **exteraGram**.</string>
+    <string name="PluginsNotSupported">Instalacja wtyczek jest dostępna tylko w **pełnej** wersji aplikacji **Montengram**.</string>
     <string name="Plugins">Wtyczki</string>
     <string name="PluginsEngine">Silnik wtyczek</string>
     <string name="EnablePluginsEngine">Włącz silnik wtyczek</string>
@@ -603,7 +603,7 @@
     <string name="AreYouSureToLogin">Czy na pewno chcesz się zalogować na to konto na innym urządzeniu?</string>
     <!-- AdBlock -->
     <string name="PageBlocked">Strona zablokowana</string>
-    <string name="PageBlockedDescription">exteraGram zablokował ładowanie następującej strony:\n**%1$s**</string>
+    <string name="PageBlockedDescription">Montengram zablokował ładowanie następującej strony:\n**%1$s**</string>
     <string name="PageBlockedGoBack">Wróć</string>
     <string name="BlockAds">Blokuj reklamy</string>
     <string name="BlockedRequests_one">%1$d zablokowane</string>

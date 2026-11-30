@@ -10,7 +10,7 @@
 
 -->
 <resources>
-    <string name="Preferences">Préférences exteraGram</string>
+    <string name="Preferences">Préférences Montengram</string>
     <!-- Main Menu -->
     <string name="Links">Liens</string>
     <string name="Crowdin">Traduire</string>
@@ -36,7 +36,7 @@
     <string name="WeatherPill">Météo</string>
     <string name="WeatherSettingsInfo">Choisissez comment déterminer l\'emplacement pour l\'affichage météo dans la recherche.</string>
     <string name="WeatherLocation">Détection de la position</string>
-    <string name="WeatherLocationPermissionNo">exteraGram a besoin d\'accéder à votre position pour afficher la météo actuelle.</string>
+    <string name="WeatherLocationPermissionNo">Montengram a besoin d\'accéder à votre position pour afficher la météo actuelle.</string>
     <string name="WeatherLocationPermissionGrant">Accorder l\'autorisation</string>
     <string name="WeatherLocationServicesEnable">Activer la position</string>
     <string name="WeatherPillTopInfo">Paramètres du widget météo pour la pile de widgets.</string>
@@ -343,7 +343,7 @@
     <string name="PauseOnMinimizeVideo">Vidéo</string>
     <string name="PauseOnMinimizeVoice">Audio</string>
     <string name="PauseOnMinimizeRound">Rond</string>
-    <string name="PauseOnMinimizeInfo">Met en pause la lecture multimédia lorsque l\'appareil est verrouillé ou qu\'exteraGram est réduit.</string>
+    <string name="PauseOnMinimizeInfo">Met en pause la lecture multimédia lorsque l\'appareil est verrouillé ou qu\'Montengram est réduit.</string>
     <string name="SwipeToPip">Glisser pour le mode PiP</string>
     <string name="UnmuteWithVolumeButtons">Réactiver le son des vidéos avec les boutons de volume</string>
     <string name="UnmuteWithVolumeButtonsInfo">Appuyer sur un bouton de volume réactivera le son de la vidéo au lieu de modifier le volume système.</string>
@@ -371,8 +371,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">Supprimer le compte</string>
     <string name="ResetSettings">Réinitialiser les paramètres</string>
-    <string name="ResetPreferences">Les préférences de **exteraGram** ont été réinitialisées.</string>
-    <string name="ResetPreferencesInfo">Voulez-vous vraiment réinitialiser **toutes** les préférences d\'exteraGram à leurs valeurs par défaut ?</string>
+    <string name="ResetPreferences">Les préférences de **Montengram** ont été réinitialisées.</string>
+    <string name="ResetPreferencesInfo">Voulez-vous vraiment réinitialiser **toutes** les préférences d\'Montengram à leurs valeurs par défaut ?</string>
     <!-- Donates -->
     <string name="SupportDevelopment">Soutenir le développement</string>
     <string name="SupportDevelopmentInfo">En soutenant le projet, vous contribuez non seulement à son développement mais vous obtenez également un badge unique.</string>
@@ -392,7 +392,7 @@
     <string name="BoostyInfo">Soutenez activement **exteraGram** sur **Boosty**.</string>
     <string name="BoostyInfo2">Merci pour votre soutien !</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">L\'installation de plugins est disponible uniquement dans la version **Full** de **exteraGram**.</string>
+    <string name="PluginsNotSupported">L\'installation de plugins est disponible uniquement dans la version **Full** de **Montengram**.</string>
     <string name="PluginsEngine">Moteur de plugins</string>
     <string name="EnablePluginsEngine">Activer le moteur de plugins</string>
     <string name="PluginsInfo">Vous pouvez trouver des plugins dans @exteraPlugins.</string>
@@ -480,7 +480,7 @@
     <string name="AreYouSureToLogin">Voulez-vous vraiment vous connecter à ce compte sur un autre appareil ?</string>
     <!-- AdBlock -->
     <string name="PageBlocked">Page bloquée</string>
-    <string name="PageBlockedDescription">exteraGram a empêché le chargement de la page suivante :\n**%1$s**</string>
+    <string name="PageBlockedDescription">Montengram a empêché le chargement de la page suivante :\n**%1$s**</string>
     <string name="PageBlockedGoBack">Retour</string>
     <!-- Other -->
     <string name="SetAsBadge">Définir comme badge</string>

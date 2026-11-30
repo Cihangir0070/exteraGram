@@ -88,6 +88,8 @@ public final class FeedAdController {
     }
 
     public boolean isEnabled() {
+        // ULTIMATE: Montengram shows no ads from exteraGram's ad channel
+        if (true) return false;
         return RemoteUtils.getBooleanConfigValue(KEY_ENABLED, true) && !eligibleAds.isEmpty();
     }
 
@@ -137,6 +139,11 @@ public final class FeedAdController {
     }
 
     public void ensureLoaded(Runnable onLoaded) {
+        // ULTIMATE: never fetch exteraGram's ad channel
+        if (true) {
+            if (onLoaded != null) onLoaded.run();
+            return;
+        }
         if (!loading && lastLoadTime != 0
                 && SystemClock.elapsedRealtime() - lastLoadTime < (lastLoadFailed ? RETRY_TTL_MS : REFRESH_TTL_MS)) {
             recomputeEligible();

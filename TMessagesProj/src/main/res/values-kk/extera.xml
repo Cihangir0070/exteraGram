@@ -10,7 +10,7 @@
 
 -->
 <resources>
-    <string name="Preferences">exteraGram Параметрлері</string>
+    <string name="Preferences">Montengram Параметрлері</string>
     <!-- Main Menu -->
     <string name="Links">Сілтемелер</string>
     <string name="Crowdin">Аударма</string>
@@ -37,7 +37,7 @@
     <string name="WeatherPill">Ауа райы</string>
     <string name="WeatherSettingsInfo">Іздеуде ауа райын көрсету үшін орналасуды анықтау тәсілін таңдаңыз.</string>
     <string name="WeatherLocation">Орналасуды анықтау</string>
-    <string name="WeatherLocationPermissionNo">Ағымдағы ауа райын көрсету үшін exteraGram сіздің орналасуыңызға рұқсат қажет.</string>
+    <string name="WeatherLocationPermissionNo">Ағымдағы ауа райын көрсету үшін Montengram сіздің орналасуыңызға рұқсат қажет.</string>
     <string name="WeatherLocationPermissionGrant">Рұқсат беру</string>
     <string name="WeatherLocationServicesEnable">Орналасуды қосу</string>
     <string name="WeatherPillTopInfo">Pill Stack үшін ауа райы виджетінің параметрлері.</string>
@@ -362,7 +362,7 @@
     <string name="PauseOnMinimizeVideo">Бейне</string>
     <string name="PauseOnMinimizeVoice">Дауыс</string>
     <string name="PauseOnMinimizeRound">Дөңгелек</string>
-    <string name="PauseOnMinimizeInfo">Құрылғы құлыпталғанда немесе exteraGram азайтылғанда медиа ойнатуды тоқтатады.</string>
+    <string name="PauseOnMinimizeInfo">Құрылғы құлыпталғанда немесе Montengram азайтылғанда медиа ойнатуды тоқтатады.</string>
     <string name="SwipeToPip">PiP-ке сырғанау</string>
     <string name="UnmuteWithVolumeButtons">Бейнені дыбыс түймелерімен дыбыстап қосу</string>
     <string name="UnmuteWithVolumeButtonsInfo">Дыбыс түймесін басқан жүйе дыбысын өзгертпей, бейнені дыбыстап қояды.</string>
@@ -390,8 +390,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">Аккаунтты жою</string>
     <string name="ResetSettings">Параметрлерді қалпына келтіру</string>
-    <string name="ResetPreferences">**exteraGram** параметрлері қалпына келтірілді.</string>
-    <string name="ResetPreferencesInfo">**Барлық** exteraGram параметрлерін әдепкі күйге қалпына келтіруге сенімдісіз бе?</string>
+    <string name="ResetPreferences">**Montengram** параметрлері қалпына келтірілді.</string>
+    <string name="ResetPreferencesInfo">**Барлық** Montengram параметрлерін әдепкі күйге қалпына келтіруге сенімдісіз бе?</string>
     <!-- Donates -->
     <string name="SupportDevelopment">Әзірлеуді қолдау</string>
     <string name="SupportDevelopmentInfo">Жобаны қолдау арқылы оның дамуына үлес қосасыз және бірегей белгіше аласыз.</string>
@@ -411,7 +411,7 @@
     <string name="BoostyInfo">**exteraGram**-ды **Boosty**-де белсенді қолдаңыз.</string>
     <string name="BoostyInfo2">Қолдауыңыз үшін рахмет!</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">Плагиндерді орнату **exteraGram** **Толық** нұсқасында ғана қолжетімді.</string>
+    <string name="PluginsNotSupported">Плагиндерді орнату **Montengram** **Толық** нұсқасында ғана қолжетімді.</string>
     <string name="Plugins">Плагиндер</string>
     <string name="PluginsEngine">Плагиндер қозғалтқышы</string>
     <string name="EnablePluginsEngine">Плагиндер қозғалтқышын қосу</string>
@@ -504,7 +504,7 @@
     <string name="AreYouSureToLogin">Бұл аккаунтқа басқа құрылғыда кіруге сенімдісіз бе?</string>
     <!-- AdBlock -->
     <string name="PageBlocked">Бет бұғатталды</string>
-    <string name="PageBlockedDescription">exteraGram келесі бетті жүктеуді болдырмады:\n**%1$s**</string>
+    <string name="PageBlockedDescription">Montengram келесі бетті жүктеуді болдырмады:\n**%1$s**</string>
     <string name="PageBlockedGoBack">Артқа оралу</string>
     <!-- Other -->
     <string name="SetAsBadge">Белгіше ретінде орнату</string>
