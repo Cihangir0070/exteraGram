@@ -27,6 +27,15 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         const val ID_SILENT = 4
         const val ID_RESET = 5
         const val ID_DELETE = 6
+        const val ID_MIN_SIZE = 7
+        const val ID_MAX_SIZE = 8
+        const val ID_MIN_DURATION = 9
+        const val ID_MAX_DURATION = 10
+        const val ID_DATE = 11
+        const val MB = 1024L * 1024L
+        val SIZE_CHOICES = longArrayOf(0, 1 * MB, 10 * MB, 50 * MB, 100 * MB, 500 * MB, 1024 * MB, 2048 * MB)
+        val DURATION_CHOICES = intArrayOf(0, 30, 60, 5 * 60, 10 * 60, 30 * 60, 60 * 60, 2 * 60 * 60)
+        val DATE_CHOICES = intArrayOf(0, 1, 7, 30, 90, 365) // "last N days"; 0 = all
         const val ID_KIND_BASE = 100
         val KIND_NAMES = mapOf(
             Kind.TEXT to "Yazı",
@@ -73,13 +82,22 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
                 accent = !running, searchable = false,
             )
         )
-        items.add(UItem.asShadow("Uygulama açıkken çalışır. Kapatırsan kaldığı yeri hatırlar; tekrar Başlat'a basman yeter."))
+        items.add(UItem.asShadow("Arka planda da çalışır; ilerlemeyi bildirim çubuğunda görürsün. Telefon yine de durdurursa kaldığı yeri hatırlar, tekrar Başlat'a basman yeter."))
 
         items.add(UItem.asHeader("Aktarılacak türler"))
         Kind.entries.forEachIndexed { i, k ->
             items.add(uCheck(ID_KIND_BASE + i, KIND_NAMES[k] ?: k.name, j.filter.kinds.contains(k), searchable = false))
         }
         items.add(UItem.asShadow())
+
+        items.add(UItem.asHeader("Filtreler"))
+        val f = j.filter
+        items.add(uButton(ID_MIN_SIZE, "En küçük dosya", R.drawable.msg_download, value = sizeText(f.minSize, "Sınır yok"), searchable = false))
+        items.add(uButton(ID_MAX_SIZE, "En büyük dosya", R.drawable.msg_download, value = sizeText(f.maxSize, "Sınır yok"), searchable = false))
+        items.add(uButton(ID_MIN_DURATION, "En kısa süre", R.drawable.msg_recent, value = durationText(f.minDuration), searchable = false))
+        items.add(uButton(ID_MAX_DURATION, "En uzun süre", R.drawable.msg_recent, value = durationText(f.maxDuration), searchable = false))
+        items.add(uButton(ID_DATE, "Tarih", R.drawable.msg_calendar2, value = dateText(f.fromDate), searchable = false))
+        items.add(UItem.asShadow("En küçük dosya sınırı yazı mesajlarını, en kısa süre sınırı ise süresi olmayan mesajları (yazı, fotoğraf) da eler."))
 
         items.add(UItem.asHeader("Seçenekler"))
         items.add(uCheck(ID_DROP_AUTHOR, "Kaynak adını gizle", j.dropAuthor, subtext = "Mesajlar \"iletildi\" etiketi olmadan gönderilir", searchable = false))
@@ -112,8 +130,56 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
                     engine.pause(j)
                 }
             }
+            item.id == ID_MIN_SIZE && editable -> choose("En küçük dosya", SIZE_CHOICES.map { sizeText(it, "Sınır yok") }) {
+                j.filter.minSize = SIZE_CHOICES[it]; save(j)
+            }
+            item.id == ID_MAX_SIZE && editable -> choose("En büyük dosya", SIZE_CHOICES.map { sizeText(it, "Sınır yok") }) {
+                j.filter.maxSize = SIZE_CHOICES[it]; save(j)
+            }
+            item.id == ID_MIN_DURATION && editable -> choose("En kısa süre", DURATION_CHOICES.map { durationText(it) }) {
+                j.filter.minDuration = DURATION_CHOICES[it]; save(j)
+            }
+            item.id == ID_MAX_DURATION && editable -> choose("En uzun süre", DURATION_CHOICES.map { durationText(it) }) {
+                j.filter.maxDuration = DURATION_CHOICES[it]; save(j)
+            }
+            item.id == ID_DATE && editable -> choose("Tarih", DATE_CHOICES.map { if (it == 0) "Hepsi" else "Son $it gün" }) {
+                val days = DATE_CHOICES[it]
+                j.filter.fromDate = if (days == 0) 0 else (System.currentTimeMillis() / 1000 - days * 86400L).toInt()
+                save(j)
+            }
             !editable -> showRunningHint()
         }
+    }
+
+    private fun save(j: ChannelTransferEngine.Job) {
+        engine.pause(j)
+        listView.adapter.update(true)
+    }
+
+    private fun choose(title: String, options: List<String>, onPick: (Int) -> Unit) {
+        AlertDialog.Builder(parentActivity)
+            .setTitle(title)
+            .setItems(options.toTypedArray<CharSequence>()) { _, which -> onPick(which) }
+            .show()
+    }
+
+    private fun sizeText(bytes: Long, none: String): String = when {
+        bytes <= 0 -> none
+        bytes >= 1024 * MB -> "${bytes / (1024 * MB)} GB"
+        else -> "${bytes / MB} MB"
+    }
+
+    private fun durationText(seconds: Int): String = when {
+        seconds <= 0 -> "Sınır yok"
+        seconds >= 3600 -> "${seconds / 3600} saat"
+        seconds >= 60 -> "${seconds / 60} dakika"
+        else -> "$seconds saniye"
+    }
+
+    private fun dateText(fromDate: Int): String {
+        if (fromDate <= 0) return "Hepsi"
+        val days = ((System.currentTimeMillis() / 1000 - fromDate) / 86400L).coerceAtLeast(0)
+        return "Son $days gün"
     }
 
     private fun showRunningHint() {

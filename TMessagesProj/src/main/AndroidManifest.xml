@@ -395,6 +395,12 @@
             android:isolatedProcess="true"
             android:exported="false" />
 
+        <!-- ULTIMATE: keeps channel transfers running in the background -->
+        <service
+            android:name="com.cdsoftware.ultimate.transfer.TransferService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <service
             android:name=".AuthenticatorService"
             android:exported="true"

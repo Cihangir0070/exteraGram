@@ -45,6 +45,7 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         SOURCE_CODE,
         BASED_ON_EXTERA,
         TRANSFER,
+        GHOST_RULES,
     }
 
     override fun getTitle(): String = "Montengram"
@@ -65,6 +66,7 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             items.add(uCheck(Item.GHOST_RECORDING, "Ses kaydı ve dosya yükleme göstergesini gizle", ghostHideRecording))
             items.add(uCheck(Item.GHOST_STORIES, "Hikâye görüntülemeyi gizle", ghostHideStories))
         }
+        items.add(uButton(Item.GHOST_RULES, "Kişiye özel kurallar", R.drawable.msg_contacts, subtext = "Belirli sohbetlerde farklı davran"))
         items.add(
             UItem.asShadow(
                 "Okundu bilgisi gizliyken mesajlar senin telefonunda okunmuş görünür, karşı tarafta okunmamış kalır. " +
@@ -126,6 +128,7 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             Item.SOURCE_CODE -> Browser.openUrl(parentActivity, "https://github.com/${UltimateUpdater.REPO}/tree/ultimate/dev")
             Item.BASED_ON_EXTERA -> Browser.openUrl(parentActivity, "https://github.com/exteraSquad/exteraGram")
             Item.TRANSFER -> presentFragment(TransferActivity())
+            Item.GHOST_RULES -> presentFragment(GhostRulesActivity())
         }
     }
 }

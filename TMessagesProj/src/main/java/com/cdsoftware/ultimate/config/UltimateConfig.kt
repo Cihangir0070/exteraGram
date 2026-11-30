@@ -147,6 +147,17 @@ fun setGhostTypeRule(type: DialogType, packet: Packet, rule: Rule) = editRules {
     if (rule != Rule.INHERIT) rules += StoredRule("type:${type.name}", packet.name, rule.name)
 }
 
+/** Dialogs that have at least one per-chat Ghost rule, newest edit last. */
+fun ghostRuleDialogs(): List<Long> {
+    val type = object : TypeToken<List<StoredRule>>() {}.type
+    val rules: List<StoredRule> = try {
+        GSON.fromJson<List<StoredRule>>(ghostRulesJson, type) ?: emptyList()
+    } catch (e: Exception) {
+        emptyList()
+    }
+    return rules.mapNotNull { it.target.toLongOrNull() }.distinct()
+}
+
 /** One-tap profile switch from the drawer or the privacy centre. */
 fun switchGhostProfile(id: String): Boolean {
     if (!ghostPolicy().activate(id)) return false

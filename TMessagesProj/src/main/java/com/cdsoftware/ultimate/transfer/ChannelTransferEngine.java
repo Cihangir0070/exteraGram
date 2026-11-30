@@ -173,6 +173,7 @@ public final class ChannelTransferEngine {
         Thread t = new Thread(() -> run(j), "UltimateTransfer");
         t.setPriority(Thread.MIN_PRIORITY);
         t.start();
+        TransferService.ensureRunning();
     }
 
     private void run(Job j) {
