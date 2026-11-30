@@ -12,7 +12,7 @@
 -->
 
 <resources>
-    <string name="exteraAppName" translatable="false">NeoGram</string>
+    <string name="exteraAppName" translatable="false">Montengram</string>
     <string name="Preferences">Настройки exteraGram</string>
 
     <!-- Главное меню -->

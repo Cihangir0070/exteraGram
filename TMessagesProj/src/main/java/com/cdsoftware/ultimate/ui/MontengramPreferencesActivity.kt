@@ -26,11 +26,11 @@ import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
 
 /**
- * NeoGram's own settings: Ghost Mode, kept deleted messages, link cleaning,
+ * Montengram's own settings: Ghost Mode, kept deleted messages, link cleaning,
  * updates and the license notice required by exteraGram's additional terms.
  * Turkish text is inline for now; it moves to strings.xml with translations later.
  */
-class NeoGramPreferencesActivity : BasePreferencesActivity() {
+class MontengramPreferencesActivity : BasePreferencesActivity() {
 
     private enum class Item {
         GHOST_MODE,
@@ -47,7 +47,7 @@ class NeoGramPreferencesActivity : BasePreferencesActivity() {
         TRANSFER,
     }
 
-    override fun getTitle(): String = "NeoGram"
+    override fun getTitle(): String = "Montengram"
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         items.add(UItem.asHeader("Gizlilik"))
@@ -105,7 +105,7 @@ class NeoGramPreferencesActivity : BasePreferencesActivity() {
         items.add(uButton(Item.CHECK_UPDATE, "Güncellemeleri denetle", R.drawable.msg_retry, value = "Sürüm ${BuildConfig.ULTIMATE_BUILD}"))
         items.add(uButton(Item.SOURCE_CODE, "Kaynak kodu", R.drawable.msg_link2, value = "GitHub"))
         items.add(uButton(Item.BASED_ON_EXTERA, "exteraGram tabanlıdır", R.drawable.msg_info, value = "GPL v3"))
-        items.add(UItem.asShadow("NeoGram, exteraGram ve AyuGram'dan türetilmiş, resmî olmayan bir Telegram istemcisidir."))
+        items.add(UItem.asShadow("Montengram, exteraGram ve AyuGram'dan türetilmiş, resmî olmayan bir Telegram istemcisidir."))
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
