@@ -19,6 +19,9 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.tgnet.NativeByteBuffer;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.BaseFragment;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -42,6 +45,8 @@ import java.util.concurrent.Executors;
 public final class UltimateHistory {
 
     private static final DeletedRegistry registry = new DeletedRegistry();
+    /** Messages that have at least one saved earlier version. */
+    private static final DeletedRegistry editedIndex = new DeletedRegistry();
     private static final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "UltimateHistory");
         t.setPriority(Thread.MIN_PRIORITY);
@@ -63,6 +68,7 @@ public final class UltimateHistory {
         io.execute(() -> {
             try {
                 store().loadInto(registry);
+                store().loadEditsInto(editedIndex);
             } catch (Throwable e) {
                 FileLog.e(e);
             }
@@ -117,6 +123,95 @@ public final class UltimateHistory {
             }
         });
         return true;
+    }
+
+    /**
+     * Called from MessagesController for every incoming edit, before Telegram
+     * overwrites the stored copy. Reads the old text on the storage queue (which
+     * runs our read before Telegram's own write) and saves it when the text changed.
+     */
+    public static void onRemoteEdit(int account, TLRPC.Message edited) {
+        if (edited == null || !UltimateConfig.getSaveEditedMessages()) return;
+        init();
+        final long dialogId = edited.dialog_id;
+        final int mid = edited.id;
+        final String newText = edited.message == null ? "" : edited.message;
+        MessagesStorage storage = MessagesStorage.getInstance(account);
+        storage.getStorageQueue().postRunnable(() -> {
+            try {
+                SQLiteCursor cursor = storage.getDatabase().queryFinalized(String.format(Locale.US,
+                        "SELECT data FROM messages_v2 WHERE mid = %d AND uid = %d", mid, dialogId));
+                TLRPC.Message old = null;
+                try {
+                    if (cursor.next()) {
+                        NativeByteBuffer data = cursor.byteBufferValue(0);
+                        if (data != null) {
+                            old = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                            data.reuse();
+                        }
+                    }
+                } finally {
+                    cursor.dispose();
+                }
+                if (old == null) return;
+                String oldText = old.message == null ? "" : old.message;
+                if (oldText.equals(newText)) return; // reactions, views etc. arrive as edits too
+                int versionDate = old.edit_date != 0 ? old.edit_date : old.date;
+                editedIndex.mark(account, dialogId, java.util.Collections.singletonList(mid));
+                io.execute(() -> {
+                    try {
+                        store().insertEdit(account, dialogId, mid, versionDate, oldText);
+                    } catch (Throwable t) {
+                        FileLog.e(t);
+                    }
+                });
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
+    }
+
+    public static boolean hasEdits(MessageObject message) {
+        if (message == null || message.messageOwner == null) return false;
+        return editedIndex.isDeleted(message.currentAccount, message.getDialogId(), message.getId());
+    }
+
+    /** "Düzenleme geçmişi": earlier versions, oldest first, then the current text. */
+    public static void showEditHistory(BaseFragment fragment, MessageObject message) {
+        if (fragment == null || message == null) return;
+        final int account = message.currentAccount;
+        final long dialogId = message.getDialogId();
+        final int mid = message.getId();
+        final String current = message.messageOwner.message == null ? "" : message.messageOwner.message;
+        io.execute(() -> {
+            List<DeletedMessagesStore.Version> versions;
+            try {
+                versions = store().edits(account, dialogId, mid);
+            } catch (Throwable e) {
+                FileLog.e(e);
+                return;
+            }
+            java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("d MMM yyyy HH:mm", new Locale("tr"));
+            StringBuilder sb = new StringBuilder();
+            for (DeletedMessagesStore.Version v : versions) {
+                sb.append(fmt.format(new java.util.Date(v.date * 1000L))).append('\n')
+                        .append(v.text.isEmpty() ? "(boş)" : v.text).append("\n\n");
+            }
+            sb.append("Şimdiki hâli");
+            if (message.messageOwner.edit_date != 0) {
+                sb.append(" (").append(fmt.format(new java.util.Date(message.messageOwner.edit_date * 1000L))).append(')');
+            }
+            sb.append('\n').append(current.isEmpty() ? "(boş)" : current);
+            String text = sb.toString();
+            AndroidUtilities.runOnUIThread(() -> {
+                if (fragment.getParentActivity() == null) return;
+                fragment.showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(fragment.getParentActivity())
+                        .setTitle("Düzenleme geçmişi")
+                        .setMessage(text)
+                        .setPositiveButton("Kapat", null)
+                        .create());
+            });
+        });
     }
 
     public static boolean isDeleted(MessageObject message) {

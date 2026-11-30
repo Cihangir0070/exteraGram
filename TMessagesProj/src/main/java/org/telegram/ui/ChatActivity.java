@@ -1492,6 +1492,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int OPTION_CLEAR_FROM_CACHE = 202;
     public final static int OPTION_COPY_PHOTO = 203;
     private final static int OPTION_DETAILS = 204;
+    private final static int OPTION_ULTIMATE_EDIT_HISTORY = 290; // ULTIMATE
     private final static int OPTION_HISTORY = 205;
     public final static int OPTION_GENERATE = 206;
     private final static int OPTION_IMPORT_SETTINGS = 207;
@@ -36448,6 +36449,10 @@ public class ChatActivity extends BaseFragment implements
                 processRepeatMessage(false);
                 break;
             }
+            case OPTION_ULTIMATE_EDIT_HISTORY: { // ULTIMATE
+                com.cdsoftware.ultimate.history.UltimateHistory.showEditHistory(this, selectedObject);
+                break;
+            }
             case OPTION_COPY_PHOTO: {
                 ChatUtils.getInstance().addMessageToClipboard(selectedObject, () -> {
                     if (BulletinFactory.canShowBulletin(ChatActivity.this)) {
@@ -50184,6 +50189,12 @@ public class ChatActivity extends BaseFragment implements
                 items.add(LocaleController.getString(R.string.Details));
                 options.add(OPTION_DETAILS);
                 icons.add(R.drawable.msg_info);
+            }
+            // ULTIMATE: earlier versions of an edited message
+            if (com.cdsoftware.ultimate.history.UltimateHistory.hasEdits(selectedObject)) {
+                items.add("Düzenleme geçmişi");
+                options.add(OPTION_ULTIMATE_EDIT_HISTORY);
+                icons.add(R.drawable.msg_edit);
             }
             if (pluginsContextMenuItems != null && !pluginsContextMenuItems.isEmpty()) {
                 items.add(LocaleController.getString(R.string.Plugins));

@@ -16,6 +16,7 @@ import com.cdsoftware.ultimate.config.ghostHideTyping
 import com.cdsoftware.ultimate.config.invalidateGhostPolicy
 import com.cdsoftware.ultimate.config.isGhostModeOn
 import com.cdsoftware.ultimate.config.saveDeletedMessages
+import com.cdsoftware.ultimate.config.saveEditedMessages
 import com.cdsoftware.ultimate.config.switchGhostProfile
 import com.cdsoftware.ultimate.update.UltimateUpdater
 import com.exteragram.messenger.preferences.BasePreferencesActivity
@@ -46,6 +47,7 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         BASED_ON_EXTERA,
         TRANSFER,
         GHOST_RULES,
+        SAVE_EDITED,
     }
 
     override fun getTitle(): String = "Montengram"
@@ -80,6 +82,13 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
                 Item.SAVE_DELETED, "Silinen mesajları sakla", saveDeletedMessages,
                 subtext = "Karşı taraf sildiğinde mesaj sende kalır, yanında 🧹 görünür",
                 icon = R.drawable.msg_delete,
+            )
+        )
+        items.add(
+            uCheck(
+                Item.SAVE_EDITED, "Düzenlenen mesajların eski hâlini sakla", saveEditedMessages,
+                subtext = "Mesaja uzun bas → Düzenleme geçmişi",
+                icon = R.drawable.msg_edit,
             )
         )
         items.add(UItem.asShadow("Yalnızca telefonuna daha önce yüklenmiş mesajlar saklanabilir."))
@@ -129,6 +138,7 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             Item.BASED_ON_EXTERA -> Browser.openUrl(parentActivity, "https://github.com/exteraSquad/exteraGram")
             Item.TRANSFER -> presentFragment(TransferActivity())
             Item.GHOST_RULES -> presentFragment(GhostRulesActivity())
+            Item.SAVE_EDITED -> toggleBooleanSettingAndRefresh(item) { saveEditedMessages = it }
         }
     }
 }

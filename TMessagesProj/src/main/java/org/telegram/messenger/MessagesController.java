@@ -19797,6 +19797,8 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
 
                 MessageObject.getDialogId(message);
+                // ULTIMATE: save the text as it was before this edit
+                com.cdsoftware.ultimate.history.UltimateHistory.onRemoteEdit(currentAccount, message);
 
                 ConcurrentHashMap<Long, Integer> read_max = message.out ? dialogs_read_outbox_max : dialogs_read_inbox_max;
                 Integer value = read_max.get(message.dialog_id);

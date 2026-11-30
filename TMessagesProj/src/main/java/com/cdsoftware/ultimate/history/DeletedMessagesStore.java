@@ -25,7 +25,7 @@ import java.util.List;
 final class DeletedMessagesStore extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "ultimate_history.db";
-    private static final int DB_VERSION = 1;
+    private static final int DB_VERSION = 2;
 
     DeletedMessagesStore(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -39,11 +39,64 @@ final class DeletedMessagesStore extends SQLiteOpenHelper {
                 "message_id INTEGER NOT NULL, " +
                 "deleted_at INTEGER NOT NULL, " +
                 "PRIMARY KEY (account, dialog_id, message_id))");
+        createEdits(db);
+    }
+
+    private static void createEdits(SQLiteDatabase db) {
+        // One row per earlier version of an edited message (the text before each edit).
+        db.execSQL("CREATE TABLE IF NOT EXISTS edited_versions (" +
+                "account INTEGER NOT NULL, " +
+                "dialog_id INTEGER NOT NULL, " +
+                "message_id INTEGER NOT NULL, " +
+                "version_date INTEGER NOT NULL, " +
+                "text TEXT NOT NULL)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS edited_versions_msg ON edited_versions (account, dialog_id, message_id)");
+    }
+
+    /** One earlier version of a message. */
+    static final class Version {
+        final int date;
+        final String text;
+
+        Version(int date, String text) {
+            this.date = date;
+            this.text = text;
+        }
+    }
+
+    void insertEdit(int account, long dialogId, int messageId, int versionDate, String text) {
+        ContentValues v = new ContentValues(5);
+        v.put("account", account);
+        v.put("dialog_id", dialogId);
+        v.put("message_id", messageId);
+        v.put("version_date", versionDate);
+        v.put("text", text);
+        getWritableDatabase().insert("edited_versions", null, v);
+    }
+
+    List<Version> edits(int account, long dialogId, int messageId) {
+        List<Version> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT version_date, text FROM edited_versions WHERE account = ? AND dialog_id = ? AND message_id = ? ORDER BY version_date, rowid",
+                new String[]{String.valueOf(account), String.valueOf(dialogId), String.valueOf(messageId)})) {
+            while (c.moveToNext()) out.add(new Version(c.getInt(0), c.getString(1)));
+        }
+        return out;
+    }
+
+    void loadEditsInto(DeletedRegistry index) {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT DISTINCT account, dialog_id, message_id FROM edited_versions", null)) {
+            while (c.moveToNext()) {
+                index.mark(c.getInt(0), c.getLong(1), java.util.Collections.singletonList(c.getInt(2)));
+            }
+        }
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // v1 only. Future versions migrate here; never drop user history.
+        // Never drop user history; only add what a version introduced.
+        if (oldVersion < 2) createEdits(db);
     }
 
     void insert(int account, long dialogId, Collection<Integer> ids, long nowSeconds) {
