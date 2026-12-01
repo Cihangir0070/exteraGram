@@ -23559,6 +23559,9 @@ public class ChatActivity extends BaseFragment implements
             if (obj.messageOwner.action instanceof TLRPC.TL_messageActionChannelMigrateFrom) {
                 continue;
             }
+            if (chatMode == 0 && com.cdsoftware.ultimate.filters.MessageFilter.hide(currentAccount, obj, dialog_id)) { // ULTIMATE: message filters
+                continue;
+            }
 
             final boolean canAnimateMessage = needAnimateToMessage != null && needAnimateToMessage.getId() == messageId && messageId < 0 && chatMode != MODE_SCHEDULED
                 && (chatMode != MODE_QUICK_REPLIES || messages.size() + 1 < getMessagesController().config.quickReplyMessagesLimit.get())
@@ -28314,6 +28317,9 @@ public class ChatActivity extends BaseFragment implements
                 MessageObject obj = arr.get(a);
                 if (obj.getId() < 0) {
                     hasSentMessages = true;
+                }
+                if (chatMode == 0 && com.cdsoftware.ultimate.filters.MessageFilter.hide(currentAccount, obj, dialog_id)) { // ULTIMATE: message filters
+                    continue;
                 }
                 if (obj.scheduled != (chatMode == MODE_SCHEDULED)) {
                     continue;

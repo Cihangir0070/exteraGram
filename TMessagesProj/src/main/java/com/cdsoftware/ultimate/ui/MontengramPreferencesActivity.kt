@@ -50,6 +50,7 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         SAVE_EDITED,
         DOWNLOADS,
         BLOCK_WATCH,
+        FILTERS,
     }
 
     override fun getTitle(): String = "Montengram"
@@ -99,6 +100,13 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
                 Item.SAVE_EDITED, "Düzenlenen mesajların eski hâlini sakla", saveEditedMessages,
                 subtext = "Mesaja uzun bas → Düzenleme geçmişi",
                 icon = R.drawable.msg_edit,
+            )
+        )
+        items.add(
+            uButton(
+                Item.FILTERS, "Mesaj filtreleri", R.drawable.msg_archive_hide,
+                value = if (com.cdsoftware.ultimate.config.regexFiltersEnabled) "Açık" else "Kapalı",
+                subtext = "Belirli kelimeleri içeren mesajları gizle",
             )
         )
         items.add(UItem.asShadow("Yalnızca telefonuna daha önce yüklenmiş mesajlar saklanabilir."))
@@ -157,6 +165,7 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             Item.SAVE_EDITED -> toggleBooleanSettingAndRefresh(item) { saveEditedMessages = it }
             Item.DOWNLOADS -> presentFragment(DownloadCenterActivity())
             Item.BLOCK_WATCH -> presentFragment(BlockWatchActivity())
+            Item.FILTERS -> presentFragment(MessageFiltersActivity())
         }
     }
 }

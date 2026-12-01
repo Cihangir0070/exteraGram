@@ -51,6 +51,9 @@ var saveHistoryForBots by BooleanPref(false, "ult_saveHistoryForBots")
 var deletedMark by StringPref("🧹", "ult_deletedMark")
 var editedMark by StringPref("✏️", "ult_editedMark")
 var regexFiltersEnabled by BooleanPref(false, "ult_regexFiltersEnabled")
+var filterWords by StringPref("", "ult_filterWords")
+var filterBlockedUsers by BooleanPref(false, "ult_filterBlockedUsers")
+var filterInPrivate by BooleanPref(false, "ult_filterInPrivate")
 
 // ---- 4. Media & download centre (stage 6) ----
 var downloadMaxParallel by IntegerPref(3, "ult_downloadMaxParallel")
@@ -83,7 +86,7 @@ fun init() {
     ghostActiveProfile; ghostToggleInDrawer; ghostMarkReadAfterSend; ghostOfflineAfterSend; ghostRulesJson
     ghostHideRead; ghostHideOnline; ghostHideTyping; ghostHideRecording; ghostHideStories
     saveDeletedMessages; saveEditedMessages; saveMediaInHistory; saveHistoryForBots
-    deletedMark; editedMark; regexFiltersEnabled
+    deletedMark; editedMark; regexFiltersEnabled; filterWords; filterBlockedUsers; filterInPrivate; blockWatch
     downloadMaxParallel; downloadAutoRetry; downloadSkipDuplicates; downloadTreeUri; downloadCentreButtonInChat
     cleanTrackingParams; extraTrackingParams; confirmExternalLinks; aiConsentGiven
 }
