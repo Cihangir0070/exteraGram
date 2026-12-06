@@ -1,5 +1,5 @@
 /*
- * AyuGram Ultimate (working name) — based on exteraGram
+ * Montengram — based on exteraGram
  * (https://github.com/exteraSquad/exteraGram) and AyuGram.
  * Licensed under the GNU GPL v. 3 or later.
  */
@@ -49,7 +49,8 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
         items.add(
             UItem.asShadow(
                 "Aktarmaya açık bir kanaldaki mesajları en eskiden başlayarak seçtiğin kanala veya konuya iletir. " +
-                    "İçerik kaydetmesi kısıtlı kanallar aktarılamaz."
+                    "Kaynak ve hedefi listeden ya da bağlantıyla (t.me/kanal, t.me/+davet, t.me/kanal/konu) seçebilirsin; " +
+                    "konulu gruplarda konuları hedefte aynen oluşturarak klonlayabilirsin. İçerik kaydetmesi kısıtlı kanallar aktarılamaz."
             )
         )
         val jobs = ChannelTransferEngine.get().jobs()
@@ -72,7 +73,7 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
         if (item.id == ID_NEW) {
-            pickSource()
+            chooseHow("Kaynak", { pickSource() }) { sourceByLink() }
             return
         }
         val jobs = ChannelTransferEngine.get().jobs()
@@ -100,13 +101,73 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
                 return@setDelegate true
             }
             fragment.finishFragment()
-            pickTarget(source)
+            chooseTarget(source, 0)
             true
         }
         presentFragment(picker)
     }
 
-    private fun pickTarget(source: Long) {
+    /** "From the chat list" or "by link". */
+    private fun chooseHow(what: String, fromList: () -> Unit, byLink: () -> Unit) {
+        AlertDialog.Builder(parentActivity)
+            .setTitle("$what nasıl seçilsin?")
+            .setItems(arrayOf<CharSequence>("Sohbet listesinden", "Bağlantı ile (t.me/…, @ad, davet linki)")) { _, which ->
+                if (which == 0) fromList() else byLink()
+            }
+            .show()
+    }
+
+    private fun chooseTarget(source: Long, sourceTopic: Int) {
+        chooseHow("Hedef", { pickTarget(source, sourceTopic) }) { targetByLink(source, sourceTopic) }
+    }
+
+    private fun sourceByLink() {
+        TransferLinks.askText(this, "Kaynak bağlantısı", "t.me/kanal veya t.me/kanal/konuNo") { text ->
+            if (text.isEmpty()) return@askText
+            TransferLinks.resolve(currentAccount, text) { target, error ->
+                if (target == null) {
+                    showError(error ?: "Bağlantı çözülemedi.")
+                    return@resolve
+                }
+                val chat = messagesController.getChat(-target.dialogId)
+                if (chat != null && chat.noforwards) {
+                    showError("Bu kanalda içerik kaydetme kısıtlı. Kanal sahibi aktarmaya izin vermediği için bu kanal kaynak olarak seçilemez.")
+                    return@resolve
+                }
+                chooseTarget(target.dialogId, target.topicId)
+            }
+        }
+    }
+
+    private fun targetByLink(source: Long, sourceTopic: Int) {
+        TransferLinks.askText(this, "Hedef bağlantısı", "t.me/kanal veya t.me/grup/konuNo") { text ->
+            if (text.isEmpty()) return@askText
+            TransferLinks.resolve(currentAccount, text) { target, error ->
+                if (target == null) {
+                    showError(error ?: "Bağlantı çözülemedi.")
+                    return@resolve
+                }
+                createJob(source, sourceTopic, target.dialogId, target.topicId.toLong())
+            }
+        }
+    }
+
+    private fun createJob(source: Long, sourceTopic: Int, target: Long, targetTopic: Long) {
+        val job = ChannelTransferEngine.get().create(currentAccount, source, sourceTopic, target, targetTopic)
+        if (fragmentView != null) listView.adapter.update(true)
+        presentFragment(TransferJobActivity(job.id))
+    }
+
+    private fun showError(message: String) {
+        val activity = parentActivity ?: return
+        AlertDialog.Builder(activity)
+            .setTitle("Seçilemedi")
+            .setMessage(message)
+            .setPositiveButton("Tamam", null)
+            .show()
+    }
+
+    private fun pickTarget(source: Long, sourceTopic: Int) {
         val args = Bundle().apply {
             putBoolean("onlySelect", true)
             putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD)
@@ -115,9 +176,7 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
         picker.setDelegate { fragment, dids, _, _, _, _, _, _ ->
             val key = dids.firstOrNull() ?: return@setDelegate true
             fragment.finishFragment()
-            val job = ChannelTransferEngine.get().create(currentAccount, source, key.dialogId, key.topicId)
-            listView.adapter.update(true)
-            presentFragment(TransferJobActivity(job.id))
+            createJob(source, sourceTopic, key.dialogId, key.topicId)
             true
         }
         presentFragment(picker)

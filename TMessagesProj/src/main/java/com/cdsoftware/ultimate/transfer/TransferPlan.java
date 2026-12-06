@@ -1,5 +1,5 @@
 /*
- * AyuGram Ultimate (working name) — based on exteraGram
+ * Montengram — based on exteraGram
  * (https://github.com/exteraSquad/exteraGram) and AyuGram.
  * Licensed under the GNU GPL v. 3 or later.
  *
@@ -13,7 +13,9 @@ package com.cdsoftware.ultimate.transfer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -35,8 +37,19 @@ public final class TransferPlan {
         public final long groupedId;   // album id, 0 if single
         public final boolean noForwards;
         public final boolean service;
+        /** Message text / caption, may be empty. */
+        public final String text;
+        /** Original file name of a document, may be empty. */
+        public final String fileName;
 
         public Msg(int id, Kind kind, long size, int duration, int date, long groupedId, boolean noForwards, boolean service) {
+            this(id, kind, size, duration, date, groupedId, noForwards, service, "", "");
+        }
+
+        public Msg(int id, Kind kind, long size, int duration, int date, long groupedId, boolean noForwards, boolean service,
+                   String text, String fileName) {
+            this.text = text == null ? "" : text;
+            this.fileName = fileName == null ? "" : fileName;
             this.id = id;
             this.kind = kind;
             this.size = size;
@@ -57,6 +70,13 @@ public final class TransferPlan {
         public int maxDuration;
         public int fromDate;
         public int toDate;
+        /** Keep only messages whose text or file name contains one of these words (empty = all). */
+        public List<String> keywords = new ArrayList<>();
+        /**
+         * Allowed document extensions without dot, e.g. "pdf", "epub", "zip" (empty = all).
+         * Applies to documents only; photos, videos, music etc. are not affected.
+         */
+        public Set<String> extensions = new HashSet<>();
 
         public boolean matches(Msg m) {
             if (m.service || m.noForwards) return false;
@@ -67,11 +87,61 @@ public final class TransferPlan {
             if (maxDuration > 0 && m.duration > maxDuration) return false;
             if (fromDate > 0 && m.date < fromDate) return false;
             if (toDate > 0 && m.date > toDate) return false;
+            if (!extensions.isEmpty() && m.kind == Kind.DOCUMENT && !extensions.contains(extensionOf(m.fileName))) return false;
+            if (!keywords.isEmpty()) {
+                String hay = lower(m.text) + " " + lower(m.fileName);
+                boolean any = false;
+                for (String k : keywords) {
+                    String kw = lower(k).trim();
+                    if (!kw.isEmpty() && hay.contains(kw)) {
+                        any = true;
+                        break;
+                    }
+                }
+                if (!any) return false;
+            }
             return true;
+        }
+
+        /** Parses "a, b ,c" into a keyword list. */
+        public static List<String> parseKeywords(String csv) {
+            List<String> out = new ArrayList<>();
+            if (csv == null) return out;
+            for (String part : csv.split(",")) {
+                String t = part.trim();
+                if (!t.isEmpty()) out.add(t);
+            }
+            return out;
+        }
+
+        /** Parses ".PDF, epub,zip" into {"pdf","epub","zip"}. */
+        public static Set<String> parseExtensions(String csv) {
+            Set<String> out = new HashSet<>();
+            if (csv == null) return out;
+            for (String part : csv.split("[,\\s]+")) {
+                String t = part.trim().toLowerCase(Locale.ROOT);
+                while (t.startsWith(".")) t = t.substring(1);
+                if (!t.isEmpty()) out.add(t);
+            }
+            return out;
         }
     }
 
     public static final int MAX_BATCH = 100; // messages.forwardMessages limit
+    private static final Locale TR = Locale.forLanguageTag("tr");
+
+    /** Lower case that also folds Turkish İ/I so "İSTANBUL" matches "istanbul". */
+    static String lower(String s) {
+        return s == null ? "" : s.toLowerCase(TR).replace('ı', 'i');
+    }
+
+    /** "Kitap.PDF" → "pdf"; no extension → "". */
+    public static String extensionOf(String fileName) {
+        if (fileName == null) return "";
+        int dot = fileName.lastIndexOf('.');
+        if (dot < 0 || dot == fileName.length() - 1) return "";
+        return fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
+    }
 
     private TransferPlan() {
     }

@@ -81,4 +81,22 @@ public class TransferPlanTest {
         assertEquals(-1, TransferPlan.floodWaitSeconds("CHAT_FORWARDS_RESTRICTED"));
         assertEquals(-1, TransferPlan.floodWaitSeconds(null));
     }
+
+    @Test public void keywordAndExtensionFilters() {
+        TransferPlan.Filter f = new TransferPlan.Filter();
+        TransferPlan.Msg pdf = new TransferPlan.Msg(1, TransferPlan.Kind.DOCUMENT, 10, 0, 0, 0, false, false, "Yeni kitap", "Roman.PDF");
+        TransferPlan.Msg zip = new TransferPlan.Msg(2, TransferPlan.Kind.DOCUMENT, 10, 0, 0, 0, false, false, "", "arsiv.zip");
+        TransferPlan.Msg vid = new TransferPlan.Msg(3, TransferPlan.Kind.VIDEO, 10, 5, 0, 0, false, false, "İSTANBUL turu", "");
+        f.extensions = TransferPlan.Filter.parseExtensions(".pdf, EPUB");
+        org.junit.Assert.assertTrue(f.matches(pdf));
+        org.junit.Assert.assertFalse(f.matches(zip));
+        org.junit.Assert.assertTrue("extensions only filter documents", f.matches(vid));
+        f.extensions.clear();
+        f.keywords = TransferPlan.Filter.parseKeywords("istanbul, roman");
+        org.junit.Assert.assertTrue("Turkish İ folds to i", f.matches(vid));
+        org.junit.Assert.assertTrue("file name is searched", f.matches(pdf));
+        org.junit.Assert.assertFalse(f.matches(zip));
+        org.junit.Assert.assertEquals("gz", TransferPlan.extensionOf("a.tar.GZ"));
+        org.junit.Assert.assertEquals("", TransferPlan.extensionOf("noext"));
+    }
 }

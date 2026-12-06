@@ -1,5 +1,5 @@
 /*
- * AyuGram Ultimate (working name) — based on exteraGram
+ * Montengram — based on exteraGram
  * (https://github.com/exteraSquad/exteraGram) and AyuGram.
  * Licensed under the GNU GPL v. 3 or later.
  */
@@ -24,11 +24,19 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_forum;
+import org.telegram.tgnet.tl.TL_update;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -57,6 +65,16 @@ public final class ChannelTransferEngine {
         public int sent;
         /** Messages Telegram refused one by one (deleted meanwhile, invalid); skipped, not fatal. */
         public int skipped;
+        /** Only messages of this forum topic of the source (0 = whole source). */
+        public int sourceTopicId;
+        /** Forum clone: recreate the source's topics in the target and fill each one. */
+        public boolean cloneTopics;
+        /** Do not send a file whose name was already sent to this target. */
+        public boolean skipSameName;
+        /** Forum clone state: source topic id → target topic id (0 = General). */
+        public final Map<Integer, Integer> topicMap = new TreeMap<>();
+        /** Forum clone state: source topic id → last processed message id. */
+        public final Map<Integer, Integer> topicLast = new HashMap<>();
         public volatile Status status = Status.PAUSED;
         public String error;
 
@@ -72,6 +90,15 @@ public final class ChannelTransferEngine {
             JSONArray kinds = new JSONArray();
             for (Kind k : filter.kinds) kinds.put(k.name());
             o.put("kinds", kinds);
+            o.put("sourceTopic", sourceTopicId).put("cloneTopics", cloneTopics).put("skipSameName", skipSameName);
+            o.put("keywords", new JSONArray(filter.keywords));
+            o.put("extensions", new JSONArray(new ArrayList<>(filter.extensions)));
+            JSONObject map = new JSONObject();
+            for (Map.Entry<Integer, Integer> e : topicMap.entrySet()) map.put(String.valueOf(e.getKey()), e.getValue());
+            o.put("topicMap", map);
+            JSONObject last = new JSONObject();
+            for (Map.Entry<Integer, Integer> e : topicLast.entrySet()) last.put(String.valueOf(e.getKey()), e.getValue());
+            o.put("topicLast", last);
             return o;
         }
 
@@ -113,7 +140,28 @@ public final class ChannelTransferEngine {
                 }
                 j.filter.kinds = set;
             }
+            j.sourceTopicId = o.optInt("sourceTopic");
+            j.cloneTopics = o.optBoolean("cloneTopics");
+            j.skipSameName = o.optBoolean("skipSameName");
+            JSONArray kw = o.optJSONArray("keywords");
+            if (kw != null) for (int i = 0; i < kw.length(); i++) j.filter.keywords.add(kw.optString(i));
+            JSONArray ext = o.optJSONArray("extensions");
+            if (ext != null) for (int i = 0; i < ext.length(); i++) j.filter.extensions.add(ext.optString(i));
+            readIntMap(o.optJSONObject("topicMap"), j.topicMap);
+            readIntMap(o.optJSONObject("topicLast"), j.topicLast);
             return j;
+        }
+
+        private static void readIntMap(JSONObject o, Map<Integer, Integer> into) {
+            if (o == null) return;
+            java.util.Iterator<String> it = o.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                try {
+                    into.put(Integer.parseInt(k), o.optInt(k));
+                } catch (NumberFormatException ignore) {
+                }
+            }
         }
     }
 
@@ -141,7 +189,12 @@ public final class ChannelTransferEngine {
     }
 
     public synchronized Job create(int account, long sourceId, long targetId, long topicId) {
+        return create(account, sourceId, 0, targetId, topicId);
+    }
+
+    public synchronized Job create(int account, long sourceId, int sourceTopicId, long targetId, long topicId) {
         Job j = new Job();
+        j.sourceTopicId = sourceTopicId;
         j.id = Long.toHexString(Utilities.random.nextLong());
         j.account = account;
         j.sourceId = sourceId;
@@ -149,7 +202,8 @@ public final class ChannelTransferEngine {
         j.topicId = topicId;
         // Duplicate prevention across jobs: continue where the last job for this pair stopped.
         for (Job other : jobs) {
-            if (other.account == account && other.sourceId == sourceId && other.targetId == targetId && other.topicId == topicId) {
+            if (other.account == account && other.sourceId == sourceId && other.sourceTopicId == sourceTopicId
+                    && other.targetId == targetId && other.topicId == topicId && !other.cloneTopics) {
                 j.lastId = Math.max(j.lastId, other.lastId);
             }
         }
@@ -197,49 +251,14 @@ public final class ChannelTransferEngine {
                 fail(j, "Kaynak veya hedef bulunamadı. İkisini de bir kez açıp tekrar dene.");
                 return;
             }
-            while (j.status == Status.RUNNING) {
-                TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
-                req.peer = from;
-                req.offset_id = j.lastId + 1;
-                req.add_offset = -PAGE;
-                req.limit = PAGE;
-                req.min_id = j.lastId;
-                Result r = call(j.account, req);
-                if (r.floodWait > 0) {
-                    if (!floodSleep(j, r.floodWait)) return;
-                    continue;
-                }
-                if (r.error != null) {
-                    fail(j, "Geçmiş alınamadı: " + r.error);
-                    return;
-                }
-                TLRPC.messages_Messages res = (TLRPC.messages_Messages) r.response;
-                mc.putUsers(res.users, false);
-                mc.putChats(res.chats, false);
-                List<Msg> page = new ArrayList<>();
-                for (TLRPC.Message m : res.messages) {
-                    if (m.id > j.lastId) page.add(toMsg(m));
-                }
-                if (page.isEmpty()) {
-                    finish(j);
-                    return;
-                }
-                for (List<Integer> batch : TransferPlan.batches(page, j.filter, Collections.emptySet())) {
-                    if (j.status != Status.RUNNING) return;
-                    if (!forwardOrSkip(j, from, to, batch)) return;
-                    // progress is saved per batch: pausing or a crash never re-sends this batch
-                    synchronized (this) {
-                        j.lastId = Math.max(j.lastId, Collections.max(batch));
-                        save();
-                    }
-                    sleep(PAUSE_BETWEEN_BATCHES_MS);
-                }
-                synchronized (this) {
-                    j.lastId = TransferPlan.maxId(page, j.lastId);
-                    save();
-                }
-                changed();
+            boolean finished;
+            if (j.cloneTopics) {
+                finished = runForumClone(j, mc, from, to);
+            } else {
+                finished = stream(j, from, to, j.sourceTopicId, (int) j.topicId, j.sourceTopicId == 1,
+                        () -> j.lastId, v -> j.lastId = v);
             }
+            if (finished) finish(j);
         } catch (Throwable e) {
             FileLog.e(e);
             fail(j, e.getMessage());
@@ -252,8 +271,8 @@ public final class ChannelTransferEngine {
      *
      * @return false if the job must stop
      */
-    private boolean forwardOrSkip(Job j, TLRPC.InputPeer from, TLRPC.InputPeer to, List<Integer> ids) {
-        int res = forward(j, from, to, ids);
+    private boolean forwardOrSkip(Job j, TLRPC.InputPeer from, TLRPC.InputPeer to, List<Integer> ids, int topic) {
+        int res = forward(j, from, to, ids, topic);
         if (res == FWD_OK) return true;
         if (res == FWD_STOP) return false;
         if (ids.size() == 1) {
@@ -266,7 +285,7 @@ public final class ChannelTransferEngine {
         }
         for (Integer id : ids) {
             if (j.status != Status.RUNNING) return false;
-            int one = forward(j, from, to, Collections.singletonList(id));
+            int one = forward(j, from, to, Collections.singletonList(id), topic);
             if (one == FWD_STOP) return false;
             if (one == FWD_SKIP) {
                 synchronized (this) {
@@ -299,7 +318,7 @@ public final class ChannelTransferEngine {
     }
 
     /** @return FWD_OK, FWD_SKIP (per-message error) or FWD_STOP. Retries flood waits. */
-    private int forward(Job j, TLRPC.InputPeer from, TLRPC.InputPeer to, List<Integer> ids) {
+    private int forward(Job j, TLRPC.InputPeer from, TLRPC.InputPeer to, List<Integer> ids, int topic) {
         while (j.status == Status.RUNNING) {
             TLRPC.TL_messages_forwardMessages req = new TLRPC.TL_messages_forwardMessages();
             req.from_peer = from;
@@ -308,8 +327,8 @@ public final class ChannelTransferEngine {
             for (int i = 0; i < ids.size(); i++) req.random_id.add(Utilities.random.nextLong());
             req.drop_author = j.dropAuthor;
             req.silent = j.silent;
-            if (j.topicId != 0) {
-                req.top_msg_id = (int) j.topicId;
+            if (topic != 0) {
+                req.top_msg_id = topic;
                 req.flags |= FLAG_TOP_MSG_ID;
             }
             Result r = call(j.account, req);
@@ -341,6 +360,241 @@ public final class ChannelTransferEngine {
         return FWD_STOP;
     }
 
+    private interface IntGetter { int get(); }
+    private interface IntSetter { void set(int v); }
+
+    /**
+     * Transfers one message stream, oldest first, from {@code lastId} on:
+     * the whole source (srcTopic 0, getHistory), one forum topic (getReplies),
+     * or only the General topic of a forum ({@code generalOnly}).
+     *
+     * @return true when the stream is complete, false if the job stopped
+     */
+    private boolean stream(Job j, TLRPC.InputPeer from, TLRPC.InputPeer to, int srcTopic, int dstTopic,
+                           boolean generalOnly, IntGetter last, IntSetter setLast) {
+        MessagesController mc = MessagesController.getInstance(j.account);
+        Set<String> sentNames = j.skipSameName ? sentNames(j) : null;
+        while (j.status == Status.RUNNING) {
+            int lastId = last.get();
+            TLObject req;
+            if (srcTopic > 1) {
+                TLRPC.TL_messages_getReplies r = new TLRPC.TL_messages_getReplies();
+                r.peer = from;
+                r.msg_id = srcTopic;
+                r.offset_id = lastId + 1;
+                r.add_offset = -PAGE;
+                r.limit = PAGE;
+                r.min_id = lastId;
+                req = r;
+            } else {
+                TLRPC.TL_messages_getHistory r = new TLRPC.TL_messages_getHistory();
+                r.peer = from;
+                r.offset_id = lastId + 1;
+                r.add_offset = -PAGE;
+                r.limit = PAGE;
+                r.min_id = lastId;
+                req = r;
+            }
+            Result r = call(j.account, req);
+            if (r.floodWait > 0) {
+                if (!floodSleep(j, r.floodWait)) return false;
+                continue;
+            }
+            if (r.error != null) {
+                fail(j, "Geçmiş alınamadı: " + r.error);
+                return false;
+            }
+            TLRPC.messages_Messages res = (TLRPC.messages_Messages) r.response;
+            mc.putUsers(res.users, false);
+            mc.putChats(res.chats, false);
+            List<TLRPC.Message> raw = new ArrayList<>();
+            for (TLRPC.Message m : res.messages) if (m.id > lastId) raw.add(m);
+            if (raw.isEmpty()) return true;
+            List<Msg> page = new ArrayList<>();
+            Map<Integer, String> names = new HashMap<>();
+            for (TLRPC.Message m : raw) {
+                if (generalOnly && m.reply_to != null && m.reply_to.forum_topic) continue; // belongs to another topic
+                Msg msg = toMsg(m);
+                if (sentNames != null && !msg.fileName.isEmpty()) {
+                    if (sentNames.contains(msg.fileName)) continue; // same file name already sent
+                    names.put(msg.id, msg.fileName);
+                }
+                page.add(msg);
+            }
+            for (List<Integer> batch : TransferPlan.batches(page, j.filter, Collections.emptySet())) {
+                if (j.status != Status.RUNNING) return false;
+                if (!forwardOrSkip(j, from, to, batch, dstTopic)) return false;
+                synchronized (this) {
+                    setLast.set(Math.max(last.get(), Collections.max(batch)));
+                    save();
+                }
+                if (sentNames != null) {
+                    for (Integer id : batch) {
+                        String n = names.get(id);
+                        if (n != null) sentNames.add(n);
+                    }
+                    saveSentNames(j, sentNames);
+                }
+                sleep(PAUSE_BETWEEN_BATCHES_MS);
+            }
+            int pageMax = 0;
+            for (TLRPC.Message m : raw) pageMax = Math.max(pageMax, m.id);
+            synchronized (this) {
+                setLast.set(Math.max(last.get(), pageMax));
+                save();
+            }
+            changed();
+        }
+        return false;
+    }
+
+    /**
+     * Forum clone: every topic of the source gets a topic with the same title in
+     * the target (created if missing), then each topic is transferred into its
+     * twin. General goes to the target's General. Progress is kept per topic.
+     *
+     * @return true when all topics are done
+     */
+    private boolean runForumClone(Job j, MessagesController mc, TLRPC.InputPeer from, TLRPC.InputPeer to) {
+        TLRPC.Chat src = j.sourceId < 0 ? mc.getChat(-j.sourceId) : null;
+        TLRPC.Chat dst = j.targetId < 0 ? mc.getChat(-j.targetId) : null;
+        if (src == null || !src.forum) {
+            fail(j, "Kaynak konulu (forum) bir grup değil. Forum klonlamayı kapatıp normal aktarma kullan.");
+            return false;
+        }
+        if (dst == null || !dst.forum) {
+            fail(j, "Hedef konulu (forum) bir grup olmalı. Hedef grupta Konular'ı aç ve tekrar dene.");
+            return false;
+        }
+        List<TLRPC.TL_forumTopic> srcTopics = loadTopics(j, from);
+        if (srcTopics == null) return false;
+        List<TLRPC.TL_forumTopic> dstTopics = loadTopics(j, to);
+        if (dstTopics == null) return false;
+        Map<String, Integer> dstByTitle = new HashMap<>();
+        for (TLRPC.TL_forumTopic t : dstTopics) dstByTitle.put(titleKey(t.title), t.id);
+        for (TLRPC.TL_forumTopic t : srcTopics) {
+            if (j.status != Status.RUNNING) return false;
+            if (j.topicMap.containsKey(t.id)) continue;
+            int target;
+            if (t.id == 1) {
+                target = 0; // General → General
+            } else if (dstByTitle.containsKey(titleKey(t.title))) {
+                target = dstByTitle.get(titleKey(t.title));
+            } else {
+                target = createTopic(j, to, t);
+                if (target < 0) return false;
+                dstByTitle.put(titleKey(t.title), target);
+                sleep(PAUSE_BETWEEN_BATCHES_MS);
+            }
+            synchronized (this) {
+                j.topicMap.put(t.id, target);
+                save();
+            }
+            changed();
+        }
+        for (Map.Entry<Integer, Integer> e : new TreeMap<>(j.topicMap).entrySet()) {
+            if (j.status != Status.RUNNING) return false;
+            final int srcTopic = e.getKey();
+            final int dstTopic = e.getValue();
+            boolean done = stream(j, from, to, srcTopic, dstTopic, srcTopic == 1,
+                    () -> j.topicLast.getOrDefault(srcTopic, 0), v -> j.topicLast.put(srcTopic, v));
+            if (!done) return false;
+        }
+        return true;
+    }
+
+    private static String titleKey(String title) {
+        return title == null ? "" : title.trim().toLowerCase(Locale.forLanguageTag("tr"));
+    }
+
+    /** All topics of a forum, paged; null if the job failed. */
+    private List<TLRPC.TL_forumTopic> loadTopics(Job j, TLRPC.InputPeer peer) {
+        List<TLRPC.TL_forumTopic> out = new ArrayList<>();
+        int offsetDate = 0, offsetId = 0, offsetTopic = 0;
+        Set<Integer> seen = new HashSet<>();
+        while (j.status == Status.RUNNING) {
+            TL_forum.TL_messages_getForumTopics req = new TL_forum.TL_messages_getForumTopics();
+            req.peer = peer;
+            req.offset_date = offsetDate;
+            req.offset_id = offsetId;
+            req.offset_topic = offsetTopic;
+            req.limit = 100;
+            Result r = call(j.account, req);
+            if (r.floodWait > 0) {
+                if (!floodSleep(j, r.floodWait)) return null;
+                continue;
+            }
+            if (r.error != null) {
+                fail(j, "Konular alınamadı: " + r.error);
+                return null;
+            }
+            TLRPC.TL_messages_forumTopics res = (TLRPC.TL_messages_forumTopics) r.response;
+            MessagesController.getInstance(j.account).putUsers(res.users, false);
+            MessagesController.getInstance(j.account).putChats(res.chats, false);
+            int added = 0;
+            TLRPC.TL_forumTopic lastTopic = null;
+            for (TLRPC.TL_forumTopic t : res.topics) {
+                lastTopic = t;
+                if (seen.add(t.id)) {
+                    out.add(t);
+                    added++;
+                }
+            }
+            if (added == 0 || res.topics.size() < req.limit || lastTopic == null) break;
+            offsetTopic = lastTopic.id;
+            offsetId = lastTopic.top_message;
+            offsetDate = 0;
+            for (TLRPC.Message m : res.messages) if (m.id == lastTopic.top_message) offsetDate = m.date;
+        }
+        return j.status == Status.RUNNING ? out : null;
+    }
+
+    /** Creates a topic with the same title and colour in the target; its id, or -1 if the job failed. */
+    private int createTopic(Job j, TLRPC.InputPeer to, TLRPC.TL_forumTopic src) {
+        while (j.status == Status.RUNNING) {
+            TL_forum.TL_messages_createForumTopic req = new TL_forum.TL_messages_createForumTopic();
+            req.peer = to;
+            req.title = src.title == null || src.title.isEmpty() ? "Konu " + src.id : src.title;
+            req.icon_color = src.icon_color;
+            req.flags |= 1;
+            req.random_id = Utilities.random.nextLong();
+            Result r = call(j.account, req);
+            if (r.floodWait > 0) {
+                if (!floodSleep(j, r.floodWait)) return -1;
+                continue;
+            }
+            if (r.error != null) {
+                fail(j, r.error.contains("CHAT_ADMIN_REQUIRED") || r.error.contains("RIGHT")
+                        ? "Hedefte konu açma yetkin yok. Hedef grupta yönetici ol ve \"Konuları yönet\" iznini ver."
+                        : "Konu oluşturulamadı (" + req.title + "): " + r.error);
+                return -1;
+            }
+            if (r.response instanceof TLRPC.Updates) {
+                TLRPC.Updates u = (TLRPC.Updates) r.response;
+                MessagesController.getInstance(j.account).processUpdates(u, false);
+                for (TLRPC.Update up : u.updates) {
+                    if (up instanceof TL_update.TL_updateMessageID) return ((TL_update.TL_updateMessageID) up).id;
+                }
+            }
+            fail(j, "Konu oluşturuldu ama numarası alınamadı (" + req.title + ").");
+            return -1;
+        }
+        return -1;
+    }
+
+    private static String namesKey(Job j) {
+        return "names_" + j.account + "_" + j.targetId;
+    }
+
+    /** File names already sent to this job's target. */
+    private Set<String> sentNames(Job j) {
+        return new HashSet<>(prefs().getStringSet(namesKey(j), new HashSet<>()));
+    }
+
+    private void saveSentNames(Job j, Set<String> names) {
+        prefs().edit().putStringSet(namesKey(j), new HashSet<>(names)).apply();
+    }
+
     private static Msg toMsg(TLRPC.Message m) {
         boolean service = m instanceof TLRPC.TL_messageService || m.action != null;
         Kind kind;
@@ -357,7 +611,8 @@ public final class ChannelTransferEngine {
         TLRPC.Document doc = MessageObject.getDocument(m);
         long size = doc != null ? doc.size : MessageObject.getMessageSize(m);
         int duration = doc != null ? (int) Math.round(MessageObject.getDocumentDuration(doc)) : 0;
-        return new Msg(m.id, kind, size, duration, m.date, m.grouped_id, m.noforwards, service);
+        String fileName = doc != null ? org.telegram.messenger.FileLoader.getDocumentFileName(doc) : "";
+        return new Msg(m.id, kind, size, duration, m.date, m.grouped_id, m.noforwards, service, m.message, fileName);
     }
 
     private static final class Result {

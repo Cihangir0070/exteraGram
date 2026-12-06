@@ -1,5 +1,5 @@
 /*
- * AyuGram Ultimate (working name) — based on exteraGram
+ * Montengram — based on exteraGram
  * (https://github.com/exteraSquad/exteraGram) and AyuGram.
  * Licensed under the GNU GPL v. 3 or later.
  */
@@ -9,6 +9,7 @@ package com.cdsoftware.ultimate.ui
 import android.view.View
 import com.cdsoftware.ultimate.transfer.ChannelTransferEngine
 import com.cdsoftware.ultimate.transfer.ChannelTransferEngine.Status
+import com.cdsoftware.ultimate.transfer.TransferPlan
 import com.cdsoftware.ultimate.transfer.TransferPlan.Kind
 import com.exteragram.messenger.preferences.BasePreferencesActivity
 import org.telegram.messenger.NotificationCenter
@@ -32,6 +33,11 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         const val ID_MIN_DURATION = 9
         const val ID_MAX_DURATION = 10
         const val ID_DATE = 11
+        const val ID_SOURCE_TOPIC = 12
+        const val ID_CLONE = 13
+        const val ID_KEYWORDS = 14
+        const val ID_EXTENSIONS = 15
+        const val ID_SKIP_NAME = 16
         const val MB = 1024L * 1024L
         val SIZE_CHOICES = longArrayOf(0, 1 * MB, 10 * MB, 50 * MB, 100 * MB, 500 * MB, 1024 * MB, 2048 * MB)
         val DURATION_CHOICES = intArrayOf(0, 30, 60, 5 * 60, 10 * 60, 30 * 60, 60 * 60, 2 * 60 * 60)
@@ -84,6 +90,25 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         )
         items.add(UItem.asShadow("Arka planda da çalışır; ilerlemeyi bildirim çubuğunda görürsün. Telefon yine de durdurursa kaldığı yeri hatırlar, tekrar Başlat'a basman yeter."))
 
+        val srcChat = if (j.sourceId < 0) messagesController.getChat(-j.sourceId) else null
+        val srcForum = srcChat?.forum == true
+        items.add(UItem.asHeader("Kaynak"))
+        if (srcForum) {
+            items.add(uCheck(ID_CLONE, "Forumu klonla", j.cloneTopics,
+                subtext = "Kaynağın bütün konularını hedefte aynı adla oluşturur ve her konunun mesajlarını kendi konusuna aktarır",
+                searchable = false))
+        }
+        if (!j.cloneTopics) {
+            items.add(uButton(ID_SOURCE_TOPIC, "Kaynak konu", R.drawable.msg_topics,
+                value = if (j.sourceTopicId > 0) "Konu #${j.sourceTopicId}" else "Tamamı", searchable = false))
+        } else if (j.topicMap.isNotEmpty()) {
+            items.add(uButton(ID_STATUS, "${j.topicMap.size} konu eşlendi", R.drawable.msg_topics, searchable = false))
+        }
+        items.add(UItem.asShadow(
+            if (j.cloneTopics) "Hedef, konuları açık bir grup olmalı ve sende konu açma yetkisi olmalı. Aynı adlı konu hedefte zaten varsa yenisi açılmaz, mevcut konu kullanılır."
+            else "Kaynak konulu bir grupsa yalnızca bir konunun mesajlarını aktarabilirsin. Konu numarası, konu bağlantısının sonundaki sayıdır (t.me/grup/4 → 4)."
+        ))
+
         items.add(UItem.asHeader("Aktarılacak türler"))
         Kind.entries.forEachIndexed { i, k ->
             items.add(uCheck(ID_KIND_BASE + i, KIND_NAMES[k] ?: k.name, j.filter.kinds.contains(k), searchable = false))
@@ -97,12 +122,18 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         items.add(uButton(ID_MIN_DURATION, "En kısa süre", R.drawable.msg_recent, value = durationText(f.minDuration), searchable = false))
         items.add(uButton(ID_MAX_DURATION, "En uzun süre", R.drawable.msg_recent, value = durationText(f.maxDuration), searchable = false))
         items.add(uButton(ID_DATE, "Tarih", R.drawable.msg_calendar2, value = dateText(f.fromDate), searchable = false))
-        items.add(UItem.asShadow("En küçük dosya sınırı yazı mesajlarını, en kısa süre sınırı ise süresi olmayan mesajları (yazı, fotoğraf) da eler." +
+        items.add(uButton(ID_KEYWORDS, "Anahtar kelimeler", R.drawable.msg_search,
+            value = if (f.keywords.isEmpty()) "Yok" else f.keywords.joinToString(", "), searchable = false))
+        items.add(uButton(ID_EXTENSIONS, "Dosya uzantıları", R.drawable.msg_folders,
+            value = if (f.extensions.isEmpty()) "Hepsi" else f.extensions.sorted().joinToString(", "), searchable = false))
+        items.add(UItem.asShadow("En küçük dosya sınırı yazı mesajlarını, en kısa süre sınırı ise süresi olmayan mesajları (yazı, fotoğraf) da eler. " +
+            "Anahtar kelimeler mesaj metninde veya dosya adında aranır (biri yeterli). Dosya uzantıları yalnızca belgeleri süzer (ör. pdf, epub, zip)." +
             if (j.lastId > 0) " Tür ve filtre değişiklikleri yalnızca henüz aktarılmamış mesajlara uygulanır; daha önce geçilen mesajlar için Baştan başlat'ı kullan." else ""))
 
         items.add(UItem.asHeader("Seçenekler"))
         items.add(uCheck(ID_DROP_AUTHOR, "Kaynak adını gizle", j.dropAuthor, subtext = "Mesajlar \"iletildi\" etiketi olmadan gönderilir", searchable = false))
         items.add(uCheck(ID_SILENT, "Sessiz gönder", j.silent, subtext = "Hedefte bildirim sesi çıkmaz", searchable = false))
+        items.add(uCheck(ID_SKIP_NAME, "Aynı adlı dosyaları atla", j.skipSameName, subtext = "Bu hedefe daha önce aynı adla gönderilmiş dosya tekrar gönderilmez", searchable = false))
         items.add(uButton(ID_RESET, "Baştan başla", R.drawable.msg_retry, searchable = false))
         items.add(uButton(ID_DELETE, "Aktarmayı sil", R.drawable.msg_delete, red = true, searchable = false))
         items.add(UItem.asShadow("Aynı kaynak ve hedef için yeni bir aktarma, öncekinin kaldığı yerden devam eder; aynı mesaj iki kez gönderilmez."))
@@ -115,10 +146,32 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
             item.id == ID_START -> if (j.status == Status.RUNNING) engine.pause(j) else engine.start(j)
             item.id == ID_DROP_AUTHOR && editable -> toggleBooleanSettingAndRefresh(item) { j.dropAuthor = it; engine.pause(j) }
             item.id == ID_SILENT && editable -> toggleBooleanSettingAndRefresh(item) { j.silent = it; engine.pause(j) }
+            item.id == ID_SKIP_NAME && editable -> toggleBooleanSettingAndRefresh(item) { j.skipSameName = it; engine.pause(j) }
+            item.id == ID_CLONE && editable -> {
+                toggleBooleanSettingAndRefresh(item) { j.cloneTopics = it; if (it) j.sourceTopicId = 0; engine.pause(j) }
+                listView.adapter.update(true)
+            }
+            item.id == ID_SOURCE_TOPIC && editable -> TransferLinks.askText(this, "Kaynak konu numarası", "Boş bırak = tamamı",
+                if (j.sourceTopicId > 0) j.sourceTopicId.toString() else "") { text ->
+                j.sourceTopicId = text.filter { it.isDigit() }.toIntOrNull() ?: 0
+                j.lastId = 0 // another stream: start from its beginning
+                save(j)
+            }
+            item.id == ID_KEYWORDS && editable -> TransferLinks.askText(this, "Anahtar kelimeler", "virgülle ayır: roman, tarih, 2024",
+                j.filter.keywords.joinToString(", ")) { text ->
+                j.filter.keywords = TransferPlan.Filter.parseKeywords(text)
+                save(j)
+            }
+            item.id == ID_EXTENSIONS && editable -> TransferLinks.askText(this, "Dosya uzantıları", "virgülle ayır: pdf, epub, zip, rar",
+                j.filter.extensions.sorted().joinToString(", ")) { text ->
+                j.filter.extensions = TransferPlan.Filter.parseExtensions(text)
+                save(j)
+            }
             item.id == ID_RESET && editable -> confirm("Baştan başlatılsın mı?", "Kaynaktaki en eski mesajdan itibaren tekrar aktarılır; daha önce gönderilenler ikinci kez gönderilebilir.") {
                 j.lastId = 0
                 j.sent = 0
                 j.skipped = 0
+                j.topicLast.clear()
                 engine.pause(j)
             }
             item.id == ID_DELETE -> confirm("Aktarma silinsin mi?", "Hedefe gönderilmiş mesajlar silinmez; yalnızca bu aktarma listeden kalkar.") {
