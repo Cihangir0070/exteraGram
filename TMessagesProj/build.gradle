@@ -97,7 +97,10 @@ android {
 
     defaultConfig {
         applicationId = APP_PACKAGE
-        versionCode = Integer.parseInt(APP_VERSION_CODE)
+        // ULTIMATE: one versionCode scheme for local and CI builds:
+        // APP_VERSION_CODE * 1000 + ULTIMATE_BUILD (local builds use 0, so CI builds always sort above them;
+        // matches the codes earlier CI builds produced with -PAPP_VERSION_CODE=7303000+N)
+        versionCode = Integer.parseInt(APP_VERSION_CODE) * 1000 + Integer.parseInt((project.findProperty('ULTIMATE_BUILD') ?: '0').toString())
         minSdkVersion 24
         targetSdkVersion 36
         versionName = APP_VERSION_NAME
@@ -112,6 +115,8 @@ android {
         buildConfigField 'boolean', 'DEBUG_PRIVATE_VERSION', 'false'
         // ULTIMATE: CI run number of this build (0 = local build, no self-update)
         buildConfigField 'int', 'ULTIMATE_BUILD', (project.findProperty('ULTIMATE_BUILD') ?: '0').toString()
+        // ULTIMATE: GitHub repo whose releases the in-app updater follows (owner/name)
+        buildConfigField 'String', 'ULTIMATE_REPO', "\"${(project.findProperty('ULTIMATE_REPO') ?: 'Cihangir0070/exteraGram')}\""
 
         // Google Console: https://console.cloud.google.com/google/maps-apis/credentials
         resValue 'string', 'MAPS_V2_API', localProperties.getProperty("MAPS_V2_API")
@@ -181,7 +186,8 @@ android {
         debug {
             debuggable false
             jniDebuggable false
-            signingConfig signingConfigs.release
+            // ULTIMATE: debug builds use the SDK's debug key, never the production key
+            signingConfig signingConfigs.debug
             minifyEnabled false
             shrinkResources false
             multiDexEnabled true
@@ -299,7 +305,7 @@ androidComponents {
         def baseVersionCode = android.defaultConfig.versionCode
 
         variant.outputs.each { output ->
-            output.outputFileName.set("Montengram-${buildTypePrefix}${abi}-${formattedDate}.apk")
+            output.outputFileName.set("Montengram-${appTypeFlavorName}-${buildTypePrefix}${abi}-${formattedDate}.apk")
             output.versionCode.set(baseVersionCode * (isPmBuild == "true" ? 100 : 10) + abiVersionCode)
         }
     }

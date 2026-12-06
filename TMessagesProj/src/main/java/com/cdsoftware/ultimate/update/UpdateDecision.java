@@ -1,5 +1,5 @@
 /*
- * AyuGram Ultimate (working name) — based on exteraGram
+ * Montengram — based on exteraGram
  * (https://github.com/exteraSquad/exteraGram) and AyuGram.
  * Licensed under the GNU GPL v. 3 or later.
  */
@@ -43,34 +43,77 @@ public final class UpdateDecision {
         return currentBuild > 0 && remote > currentBuild;
     }
 
+    /** Same as {@link #pickAsset(List, String[], String)} without a flavor preference. */
+    public static int pickAsset(List<String> assetNames, String[] deviceAbis) {
+        return pickAsset(assetNames, deviceAbis, null);
+    }
+
     /**
-     * Picks the APK for this device: an asset whose name names one of the
-     * device's ABIs wins, then a universal one, then any APK.
+     * Picks the APK for this device. Assets are named
+     * "Montengram-&lt;flavor&gt;-&lt;abi&gt;-&lt;date&gt;.apk"; when any asset names the running
+     * flavor ("lite"/"full"), only those are considered, so a lite install is never
+     * offered the full build or the other way round. Within that set an asset naming
+     * one of the device's ABIs wins, then a universal one, then any APK.
      *
      * @param assetNames  file names of the release assets
      * @param deviceAbis  Build.SUPPORTED_ABIS, most preferred first
+     * @param flavor      app type flavor of the running build, or null
      * @return index into assetNames, or -1 if there is no APK
      */
-    public static int pickAsset(List<String> assetNames, String[] deviceAbis) {
+    public static int pickAsset(List<String> assetNames, String[] deviceAbis, String flavor) {
         if (assetNames == null) return -1;
+        boolean[] allowed = new boolean[assetNames.size()];
+        String fl = flavor == null ? "" : "-" + lower(flavor) + "-";
+        boolean anyFlavored = false;
+        for (int i = 0; i < assetNames.size(); i++) {
+            String n = lower(assetNames.get(i));
+            if (!fl.isEmpty() && n.endsWith(".apk") && n.contains(fl)) {
+                anyFlavored = true;
+            }
+        }
+        for (int i = 0; i < assetNames.size(); i++) {
+            String n = lower(assetNames.get(i));
+            allowed[i] = n.endsWith(".apk") && (!anyFlavored || n.contains(fl));
+        }
         if (deviceAbis != null) {
             for (String abi : deviceAbis) {
                 if (abi == null) continue;
-                String a = abi.toLowerCase(Locale.ROOT);
+                String a = lower(abi);
                 for (int i = 0; i < assetNames.size(); i++) {
-                    String n = lower(assetNames.get(i));
-                    if (n.endsWith(".apk") && n.contains(a)) return i;
+                    if (allowed[i] && lower(assetNames.get(i)).contains(a)) return i;
                 }
             }
         }
         for (int i = 0; i < assetNames.size(); i++) {
             String n = lower(assetNames.get(i));
-            if (n.endsWith(".apk") && (n.contains("universal") || n.contains("afat"))) return i;
+            if (allowed[i] && (n.contains("universal") || n.contains("afat"))) return i;
         }
         for (int i = 0; i < assetNames.size(); i++) {
-            if (lower(assetNames.get(i)).endsWith(".apk")) return i;
+            if (allowed[i]) return i;
         }
         return -1;
+    }
+
+    /**
+     * Finds the expected SHA-256 of {@code fileName} in a "SHA256SUMS" file
+     * (sha256sum format: "&lt;64 hex&gt;  &lt;name&gt;" or "&lt;64 hex&gt; *&lt;name&gt;").
+     *
+     * @return lower-case hex digest, or null if the file is not listed
+     */
+    public static String expectedSha256(String sums, String fileName) {
+        if (sums == null || fileName == null) return null;
+        for (String raw : sums.split("\\r?\\n")) {
+            String line = raw.trim();
+            if (line.length() < 66) continue;
+            String hash = line.substring(0, 64);
+            if (!hash.matches("[0-9a-fA-F]{64}")) continue;
+            String name = line.substring(64).trim();
+            if (name.startsWith("*")) name = name.substring(1);
+            int slash = name.lastIndexOf('/');
+            if (slash >= 0) name = name.substring(slash + 1);
+            if (name.equals(fileName)) return hash.toLowerCase(Locale.ROOT);
+        }
+        return null;
     }
 
     private static String lower(String s) {

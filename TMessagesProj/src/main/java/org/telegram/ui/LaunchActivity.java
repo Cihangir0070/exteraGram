@@ -6323,11 +6323,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     public void checkAppUpdate(boolean force, Browser.Progress progress) {
-        // ULTIMATE: CI builds update from this project's GitHub releases, never from exteraGram's channel
-        if (com.cdsoftware.ultimate.update.UltimateUpdater.isEnabled()) {
-            com.cdsoftware.ultimate.update.UltimateUpdater.check(this, force);
-            return;
-        }
+        // ULTIMATE: updates only ever come from this project's GitHub releases, never from
+        // exteraGram's channel (also for local builds, which the updater reports as dev builds)
+        com.cdsoftware.ultimate.update.UltimateUpdater.check(this, force);
+        if (true) return;
         if (!force) {
             long now = System.currentTimeMillis();
             if (Math.abs(now - SharedConfig.lastUpdateCheckTime) < TimeUnit.MINUTES.toMillis(30)

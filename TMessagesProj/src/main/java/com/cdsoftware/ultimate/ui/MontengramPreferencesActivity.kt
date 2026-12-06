@@ -137,7 +137,7 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         items.add(UItem.asShadow())
 
         items.add(UItem.asHeader("Uygulama"))
-        items.add(uButton(Item.CHECK_UPDATE, "Güncellemeleri denetle", R.drawable.msg_retry, value = "Sürüm ${BuildConfig.ULTIMATE_BUILD}"))
+        items.add(uButton(Item.CHECK_UPDATE, "Güncellemeleri denetle", R.drawable.msg_retry, value = if (BuildConfig.ULTIMATE_BUILD > 0) "Sürüm ${BuildConfig.ULTIMATE_BUILD}" else "Geliştirme derlemesi"))
         items.add(uButton(Item.SOURCE_CODE, "Kaynak kodu", R.drawable.msg_link2, value = "GitHub"))
         items.add(uButton(Item.BASED_ON_EXTERA, "exteraGram tabanlıdır", R.drawable.msg_info, value = "GPL v3"))
         items.add(UItem.asShadow("Montengram, exteraGram ve AyuGram'dan türetilmiş, resmî olmayan bir Telegram istemcisidir."))
