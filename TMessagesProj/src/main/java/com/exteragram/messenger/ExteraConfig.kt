@@ -400,7 +400,7 @@ var messageExportAuthors by BooleanPref(false)
 var messageExportTime by BooleanPref(true)
 
 // Other
-var useGoogleCrashlytics by BooleanPref(BuildVars.isBetaApp())
+var useGoogleCrashlytics by BooleanPref(false) // ULTIMATE: opt-in only
 var useGoogleAnalytics by BooleanPref(false)
 var enableAdBlock by BooleanPref(true)
 

@@ -27,8 +27,12 @@ object ApiClient {
 
     private const val BASE_URL = "https://api.exteragram.app/api/v1/"
 
+    // ULTIMATE: Montengram never talks to exteraGram's backend (profiles, now-playing,
+    // Boosty, badges). Every call gets the same 503 the "disable API requests" switch produces.
+    @Suppress("unused")
+    private val upstreamSwitch get() = disableApiRequests
     internal val requestsEnabled: Boolean
-        get() = !disableApiRequests
+        get() = false
 
     val apiService: ApiService by lazy {
         val okHttpClient = ExteraHttpClient.client.newBuilder()
