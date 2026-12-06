@@ -1,17 +1,23 @@
-# AyuGram Ultimate (working name) — APK build.
-# Runs on demand and on pushes to ultimate/** branches. Never publishes a release:
-# the APK is only uploaded as a workflow artifact for testing.
+# Montengram — APK build and release channels.
+#
+#   push to ultimate/**           build + PRE-release "build-N" (beta channel). The in-app
+#                                 updater reads /releases/latest, which skips prereleases,
+#                                 so beta builds never reach users automatically.
+#   workflow_dispatch publish=stable
+#                                 build + normal release "build-N" marked latest (stable channel).
+#   workflow_dispatch publish=none build only; APK kept as a workflow artifact.
+#
+# Every release carries SHA256SUMS; the updater refuses releases without it and also
+# checks package name, signing certificate and versionCode of the downloaded APK.
 #
 # Required repository secrets (Settings → Secrets and variables → Actions):
 #   TG_APP_ID, TG_APP_HASH        your own keys from https://my.telegram.org
-#   ULTIMATE_KEYSTORE             "<password>:<base64 of the .jks>" (alias "ultimate").
-#                                 Without it builds use a throwaway key and are NOT published,
-#                                 because an APK signed with another key cannot update the app.
-# Optional:
-#   GOOGLE_SERVICES_JSON          your own Firebase config (replaces exteraGram's)
-#
-# Pushes to ultimate/** signed with the permanent key are published as GitHub
-# releases "build-N"; the app's updater (com.cdsoftware.ultimate.update) reads them.
+#   ULTIMATE_KEYSTORE             "<password>:<base64 of the .jks>" (alias "ultimate"),
+#                                 or KEYSTORE_BASE64 + KEYSTORE_PASSWORD + KEY_ALIAS + KEY_PASSWORD.
+#                                 Without it builds use a throwaway key and are NOT published.
+#   GOOGLE_SERVICES_JSON          your own Firebase config. Required for stable releases;
+#                                 without it exteraGram's Firebase project id stays in the APK.
+#                                 (Telemetry is opt-in in the app either way.)
 # Optional:
 #   MAPS_V2_API                   Google Maps key (location features)
 
@@ -28,6 +34,11 @@ on:
           - assembleLiteArm64Release
           - assembleLiteAfatRelease
           - assembleFullArm64Release
+      publish:
+        description: "Publish a release"
+        default: "none"
+        type: choice
+        options: [ "none", "beta", "stable" ]
   push:
     branches: [ "ultimate/**" ]
 
@@ -63,7 +74,7 @@ jobs:
       contents: write   # to publish the build-N release
     steps:
       - name: Free disk space
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android/sdk/ndk/2* || true
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc || true
 
       - uses: actions/checkout@v4
         with:
@@ -86,7 +97,11 @@ jobs:
           # build.gradle asks for CMake 4.0.0+: take the newest 4.x the SDK offers.
           CMAKE4=$($SDKM --list 2>/dev/null | grep -oE 'cmake;4\.[0-9.]+' | sort -V | tail -1)
           echo "Using $CMAKE4"
-          $SDKM "ndk;27.2.12479018" "$CMAKE4" "build-tools;36.0.0" "platforms;android-36" > /dev/null
+          # NDK and platform come from build.gradle so CI and local builds always match.
+          NDK=$(grep -oP 'ndkVersion\s*=?\s*"\K[0-9.]+' TMessagesProj/build.gradle | head -1)
+          API=$(grep -oP 'compileSdkVersion\s+\K[0-9]+' TMessagesProj/build.gradle | head -1)
+          echo "Using NDK $NDK, platform android-$API"
+          $SDKM "ndk;$NDK" "$CMAKE4" "build-tools;36.0.0" "platforms;android-$API" > /dev/null
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           echo "python.build=$(which python3)" >> local.properties
 
@@ -133,8 +148,11 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > TMessagesProj/config/exteraGram.jks
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             echo "$GOOGLE_SERVICES_JSON" > TMessagesProj/google-services.json
+          elif [ "${{ inputs.publish }}" = "stable" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON is required for stable releases (the APK would otherwise carry exteraGram's Firebase project)."
+            exit 1
           else
-            echo "::warning::GOOGLE_SERVICES_JSON not set — crash reports would go to exteraGram's Firebase project. Set it before sharing any APK."
+            echo "::warning::GOOGLE_SERVICES_JSON not set — APK keeps exteraGram's Firebase project id. Telemetry is off by default, but set your own before a stable release."
           fi
 
       # Upstream's gradle-wrapper.jar has an unknown checksum, so it is never run:
@@ -149,24 +167,48 @@ jobs:
           validate-wrappers: false
 
       - name: Build APK
-        # versionCode must grow with every build or Android refuses the update.
+        # versionCode = APP_VERSION_CODE * 1000 + run number (computed in build.gradle, same formula locally).
         run: |
           gradle --no-daemon --stacktrace \
             -PULTIMATE_BUILD=${{ github.run_number }} \
-            -PAPP_VERSION_CODE=$((7303000 + ${{ github.run_number }})) \
+            -PULTIMATE_REPO="$GITHUB_REPOSITORY" \
             :TMessagesProj:${{ inputs.flavor || 'assembleLiteArm64Release' }}
 
-      - name: Publish build-${{ github.run_number }} for the in-app updater
-        if: github.event_name == 'push' && steps.sign.outputs.permanent == 'true'
+      - name: Decide release channel
+        id: channel
+        run: |
+          CH=none
+          if [ "${{ github.event_name }}" = "push" ]; then CH=beta; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then CH="${{ inputs.publish }}"; fi
+          if [ "${{ steps.sign.outputs.permanent }}" != "true" ]; then CH=none; fi
+          echo "channel=$CH" >> "$GITHUB_OUTPUT"
+          echo "Release channel: $CH"
+
+      - name: Checksums
+        run: |
+          cd TMessagesProj/build/outputs/apk
+          find . -name '*.apk' -exec sha256sum {} + | sed 's#  .*/#  #' > SHA256SUMS
+          cat SHA256SUMS
+          for f in $(find . -name '*.apk'); do
+            echo "signer of $f:"; "$ANDROID_HOME"/build-tools/36.0.0/apksigner verify --print-certs "$f" | grep -i 'SHA-256' || true
+          done
+
+      - name: Publish build-${{ github.run_number }} (${{ steps.channel.outputs.channel }})
+        if: steps.channel.outputs.channel != 'none'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           APKS=$(find TMessagesProj/build/outputs/apk -name '*.apk')
           test -n "$APKS"
-          gh release create "build-${{ github.run_number }}" $APKS \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "Test sürümü ${{ github.run_number }}" \
-            --notes "Otomatik test derlemesi (commit ${GITHUB_SHA::8}). Uygulama içindeki güncelleyici bu sürümü indirir."
+          if [ "${{ steps.channel.outputs.channel }}" = "stable" ]; then
+            FLAGS="--latest"; TITLE="Montengram sürüm ${{ github.run_number }}"
+          else
+            FLAGS="--prerelease"; TITLE="Montengram beta ${{ github.run_number }}"
+          fi
+          gh release create "build-${{ github.run_number }}" $APKS TMessagesProj/build/outputs/apk/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" $FLAGS \
+            --title "$TITLE" \
+            --notes "Commit ${GITHUB_SHA::8}. Kanal: ${{ steps.channel.outputs.channel }}. Beta sürümler uygulama içi güncelleyiciye görünmez."
 
       - uses: actions/upload-artifact@v4
         with:
