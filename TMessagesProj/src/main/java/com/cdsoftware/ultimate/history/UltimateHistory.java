@@ -1,5 +1,5 @@
 /*
- * AyuGram Ultimate (working name) — based on exteraGram
+ * Montengram — based on exteraGram
  * (https://github.com/exteraSquad/exteraGram) and AyuGram.
  * Licensed under the GNU GPL v. 3 or later.
  *
@@ -16,18 +16,25 @@ import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.NotificationsController;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 
+import androidx.collection.LongSparseArray;
+
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -87,6 +94,14 @@ public final class UltimateHistory {
     }
 
     /**
+     * Called from MessagesController (stage queue) for every server-side delete.
+     * <p>
+     * Returning true means "Montengram handles this delete": the hook then skips
+     * upstream's own handling. The decision whether a message is really kept is
+     * made on the storage queue; every id that is NOT kept (no local copy, bot
+     * chat with bot history off, database error) is handed back to upstream's
+     * normal delete path via {@link #applyUpstreamDelete}, so a delete is never lost.
+     *
      * @param dialogId the channel dialog for updateDeleteChannelMessages, or 0 for
      *                 updateDeleteMessages (users and basic groups share one id space).
      */
@@ -98,31 +113,84 @@ public final class UltimateHistory {
         final ArrayList<Integer> ids = new ArrayList<>(messageIds);
         MessagesStorage storage = MessagesStorage.getInstance(account);
         storage.getStorageQueue().postRunnable(() -> {
-            Map<Long, List<Integer>> byDialog;
+            Set<Integer> notKept = new HashSet<>(ids);
             try {
-                byDialog = dialogId != 0 ? single(dialogId, ids) : resolveDialogs(account, storage, ids);
-            } catch (Throwable e) {
-                FileLog.e(e);
-                return;
-            }
-            for (Map.Entry<Long, List<Integer>> e : byDialog.entrySet()) {
-                long did = e.getKey();
-                List<Integer> added = registry.mark(account, did, e.getValue());
-                if (added.isEmpty()) continue;
-                long now = System.currentTimeMillis() / 1000;
-                io.execute(() -> {
+                Map<Long, List<Integer>> byDialog = resolveDialogs(account, storage, ids, dialogId);
+                for (Map.Entry<Long, List<Integer>> e : byDialog.entrySet()) {
+                    long did = e.getKey();
+                    if (!shouldKeep(account, did)) continue;
+                    List<Integer> added = registry.mark(account, did, e.getValue());
                     try {
-                        store().insert(account, did, added, now);
+                        if (!added.isEmpty()) {
+                            store().insert(account, did, added, System.currentTimeMillis() / 1000);
+                        }
                     } catch (Throwable t) {
                         FileLog.e(t);
+                        registry.unmark(account, did, added);
+                        continue; // not persisted: let upstream delete it
                     }
-                });
-                ArrayList<Integer> notify = new ArrayList<>(added);
-                AndroidUtilities.runOnUIThread(() -> NotificationCenter.getInstance(account)
-                        .postNotificationName(NotificationCenter.ultimateMessagesMarkedDeleted, did, notify));
+                    notKept.removeAll(e.getValue());
+                    if (!added.isEmpty()) {
+                        ArrayList<Integer> notify = new ArrayList<>(added);
+                        AndroidUtilities.runOnUIThread(() -> NotificationCenter.getInstance(account)
+                                .postNotificationName(NotificationCenter.ultimateMessagesMarkedDeleted, did, notify));
+                    }
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+                // resolution failed: everything goes back to upstream
+            }
+            if (!notKept.isEmpty()) {
+                ArrayList<Integer> rest = new ArrayList<>();
+                for (Integer id : ids) if (notKept.contains(id)) rest.add(id);
+                applyUpstreamDelete(account, dialogId, rest);
             }
         });
         return true;
+    }
+
+    /** Bot chats are only kept when "save history for bots" is on. */
+    private static boolean shouldKeep(int account, long dialogId) {
+        if (dialogId > 0 && !UltimateConfig.getSaveHistoryForBots()) {
+            TLRPC.User user = MessagesController.getInstance(account).getUser(dialogId);
+            if (user != null && user.bot) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Upstream's handling of updateDeleteMessages / updateDeleteChannelMessages
+     * (MessagesController.processUpdateArray), for ids Montengram does not keep.
+     * Must run on the storage queue.
+     */
+    private static void applyUpstreamDelete(int account, long key, ArrayList<Integer> ids) {
+        MessagesStorage storage = MessagesStorage.getInstance(account);
+        try {
+            ArrayList<Long> dialogIds = storage.markMessagesAsDeleted(key, ids, false, true, 0, 0);
+            storage.updateDialogsWithDeletedMessages(key, -key, ids, dialogIds);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        AndroidUtilities.runOnUIThread(() -> {
+            MessagesController mc = MessagesController.getInstance(account);
+            NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.messagesDeleted, ids, -key, false);
+            if (key == 0) {
+                for (Integer id : ids) {
+                    MessageObject obj = mc.dialogMessagesByIds.get(id);
+                    if (obj != null) obj.deleted = true;
+                }
+            } else {
+                ArrayList<MessageObject> objs = mc.dialogMessage.get(key);
+                if (objs != null) {
+                    for (MessageObject obj : objs) {
+                        if (obj != null && ids.contains(obj.getId())) obj.deleted = true;
+                    }
+                }
+            }
+            LongSparseArray<ArrayList<Integer>> map = new LongSparseArray<>();
+            map.put(key, ids);
+            NotificationsController.getInstance(account).removeDeletedMessagesFromNotifications(map, false);
+        });
     }
 
     /**
@@ -183,6 +251,7 @@ public final class UltimateHistory {
         final long dialogId = message.getDialogId();
         final int mid = message.getId();
         final String current = message.messageOwner.message == null ? "" : message.messageOwner.message;
+        final int currentEditDate = message.messageOwner.edit_date;
         io.execute(() -> {
             List<DeletedMessagesStore.Version> versions;
             try {
@@ -191,15 +260,15 @@ public final class UltimateHistory {
                 FileLog.e(e);
                 return;
             }
-            java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("d MMM yyyy HH:mm", new Locale("tr"));
+            java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("d MMM yyyy HH:mm", LocaleController.getInstance().getCurrentLocale());
             StringBuilder sb = new StringBuilder();
             for (DeletedMessagesStore.Version v : versions) {
                 sb.append(fmt.format(new java.util.Date(v.date * 1000L))).append('\n')
                         .append(v.text.isEmpty() ? "(boş)" : v.text).append("\n\n");
             }
             sb.append("Şimdiki hâli");
-            if (message.messageOwner.edit_date != 0) {
-                sb.append(" (").append(fmt.format(new java.util.Date(message.messageOwner.edit_date * 1000L))).append(')');
+            if (currentEditDate != 0) {
+                sb.append(" (").append(fmt.format(new java.util.Date(currentEditDate * 1000L))).append(')');
             }
             sb.append('\n').append(current.isEmpty() ? "(boş)" : current);
             String text = sb.toString();
@@ -221,11 +290,36 @@ public final class UltimateHistory {
 
     /** The user cleared a chat's history themselves: drop its marks too. */
     public static void onHistoryCleared(int account, long dialogId) {
-        if (registry.count(account, dialogId) == 0) return;
         registry.clearDialog(account, dialogId);
+        editedIndex.clearDialog(account, dialogId);
         io.execute(() -> {
             try {
                 store().deleteDialog(account, dialogId);
+                store().deleteEditsOfDialog(account, dialogId);
+            } catch (Throwable t) {
+                FileLog.e(t);
+            }
+        });
+    }
+
+    /** Deletes every saved "deleted message" mark (the setting was turned off or the user asked). */
+    public static void purgeDeleted() {
+        registry.clearAll();
+        io.execute(() -> {
+            try {
+                store().purgeDeleted();
+            } catch (Throwable t) {
+                FileLog.e(t);
+            }
+        });
+    }
+
+    /** Deletes every saved earlier version of edited messages. */
+    public static void purgeEdits() {
+        editedIndex.clearAll();
+        io.execute(() -> {
+            try {
+                store().purgeEdits();
             } catch (Throwable t) {
                 FileLog.e(t);
             }
@@ -244,15 +338,18 @@ public final class UltimateHistory {
      * row in a channel is never picked for an updateDeleteMessages id. Ids we have
      * no local copy of are dropped: there is nothing to keep.
      */
-    private static Map<Long, List<Integer>> resolveDialogs(int account, MessagesStorage storage, List<Integer> ids) throws Exception {
+    private static Map<Long, List<Integer>> resolveDialogs(int account, MessagesStorage storage, List<Integer> ids, long channelDialogId) throws Exception {
         Map<Long, List<Integer>> out = new HashMap<>();
         StringBuilder in = new StringBuilder();
         for (Integer id : ids) {
             if (in.length() > 0) in.append(',');
             in.append(id.intValue());
         }
-        SQLiteCursor cursor = storage.getDatabase().queryFinalized(String.format(Locale.US,
-                "SELECT uid, mid FROM messages_v2 WHERE mid IN (%s) AND is_channel = 0", in));
+        // channel deletes: only rows of that channel; user/group deletes: never a channel row
+        String where = channelDialogId != 0
+                ? String.format(Locale.US, "mid IN (%s) AND uid = %d", in, channelDialogId)
+                : String.format(Locale.US, "mid IN (%s) AND is_channel = 0", in);
+        SQLiteCursor cursor = storage.getDatabase().queryFinalized("SELECT uid, mid FROM messages_v2 WHERE " + where);
         try {
             while (cursor.next()) {
                 long uid = cursor.longValue(0);

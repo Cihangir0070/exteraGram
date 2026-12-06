@@ -25,7 +25,9 @@ import java.util.List;
 final class DeletedMessagesStore extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "ultimate_history.db";
-    private static final int DB_VERSION = 2;
+    private static final int DB_VERSION = 3;
+    /** Earlier versions kept per message; older ones are pruned. */
+    private static final int MAX_VERSIONS_PER_MESSAGE = 50;
 
     DeletedMessagesStore(Context context) {
         super(context, DB_NAME, null, DB_VERSION);
@@ -51,6 +53,15 @@ final class DeletedMessagesStore extends SQLiteOpenHelper {
                 "version_date INTEGER NOT NULL, " +
                 "text TEXT NOT NULL)");
         db.execSQL("CREATE INDEX IF NOT EXISTS edited_versions_msg ON edited_versions (account, dialog_id, message_id)");
+        createEditsUnique(db);
+    }
+
+    /** v3: an edit delivered twice must not create two rows. */
+    private static void createEditsUnique(SQLiteDatabase db) {
+        db.execSQL("DELETE FROM edited_versions WHERE rowid NOT IN (SELECT MIN(rowid) FROM edited_versions " +
+                "GROUP BY account, dialog_id, message_id, version_date, text)");
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS edited_versions_unique ON edited_versions " +
+                "(account, dialog_id, message_id, version_date, text)");
     }
 
     /** One earlier version of a message. */
@@ -71,7 +82,26 @@ final class DeletedMessagesStore extends SQLiteOpenHelper {
         v.put("message_id", messageId);
         v.put("version_date", versionDate);
         v.put("text", text);
-        getWritableDatabase().insert("edited_versions", null, v);
+        SQLiteDatabase db = getWritableDatabase();
+        db.insertWithOnConflict("edited_versions", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+        String[] key = {String.valueOf(account), String.valueOf(dialogId), String.valueOf(messageId)};
+        db.execSQL("DELETE FROM edited_versions WHERE account = ? AND dialog_id = ? AND message_id = ? AND rowid NOT IN (" +
+                "SELECT rowid FROM edited_versions WHERE account = ? AND dialog_id = ? AND message_id = ? " +
+                "ORDER BY version_date DESC, rowid DESC LIMIT " + MAX_VERSIONS_PER_MESSAGE + ")",
+                new Object[]{key[0], key[1], key[2], key[0], key[1], key[2]});
+    }
+
+    void deleteEditsOfDialog(int account, long dialogId) {
+        getWritableDatabase().delete("edited_versions", "account = ? AND dialog_id = ?",
+                new String[]{String.valueOf(account), String.valueOf(dialogId)});
+    }
+
+    void purgeDeleted() {
+        getWritableDatabase().delete("deleted_messages", null, null);
+    }
+
+    void purgeEdits() {
+        getWritableDatabase().delete("edited_versions", null, null);
     }
 
     List<Version> edits(int account, long dialogId, int messageId) {
@@ -97,6 +127,7 @@ final class DeletedMessagesStore extends SQLiteOpenHelper {
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         // Never drop user history; only add what a version introduced.
         if (oldVersion < 2) createEdits(db);
+        if (oldVersion < 3) createEditsUnique(db);
     }
 
     void insert(int account, long dialogId, Collection<Integer> ids, long nowSeconds) {

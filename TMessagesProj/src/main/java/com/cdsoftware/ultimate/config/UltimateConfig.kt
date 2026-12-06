@@ -44,8 +44,8 @@ var ghostHideRecording by BooleanPref(true, "ult_ghostHideRecording")
 var ghostHideStories by BooleanPref(true, "ult_ghostHideStories")
 
 // ---- 2. Message management (Ayu message history) ----
-var saveDeletedMessages by BooleanPref(true, "ult_saveDeletedMessages")
-var saveEditedMessages by BooleanPref(true, "ult_saveEditedMessages")
+var saveDeletedMessages by BooleanPref(false, "ult_saveDeletedMessages") // opt-in with consent dialog
+var saveEditedMessages by BooleanPref(false, "ult_saveEditedMessages") // opt-in with consent dialog
 var saveMediaInHistory by BooleanPref(true, "ult_saveMediaInHistory")
 var saveHistoryForBots by BooleanPref(false, "ult_saveHistoryForBots")
 var deletedMark by StringPref("🧹", "ult_deletedMark")

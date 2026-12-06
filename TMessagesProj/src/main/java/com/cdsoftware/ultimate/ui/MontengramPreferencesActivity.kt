@@ -17,6 +17,9 @@ import com.cdsoftware.ultimate.config.invalidateGhostPolicy
 import com.cdsoftware.ultimate.config.isGhostModeOn
 import com.cdsoftware.ultimate.config.saveDeletedMessages
 import com.cdsoftware.ultimate.config.saveEditedMessages
+import com.cdsoftware.ultimate.config.saveHistoryForBots
+import com.cdsoftware.ultimate.history.UltimateHistory
+import org.telegram.ui.ActionBar.AlertDialog
 import com.cdsoftware.ultimate.config.switchGhostProfile
 import com.cdsoftware.ultimate.update.UltimateUpdater
 import com.exteragram.messenger.preferences.BasePreferencesActivity
@@ -51,6 +54,7 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         DOWNLOADS,
         BLOCK_WATCH,
         FILTERS,
+        SAVE_BOTS
     }
 
     override fun getTitle(): String = "Montengram"
@@ -102,6 +106,9 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
                 icon = R.drawable.msg_edit,
             )
         )
+        if (saveDeletedMessages) {
+            items.add(uCheck(Item.SAVE_BOTS, "Botlarla sohbetlerde de sakla", saveHistoryForBots, icon = R.drawable.msg_bots))
+        }
         items.add(
             uButton(
                 Item.FILTERS, "Mesaj filtreleri", R.drawable.msg_archive_hide,
@@ -155,17 +162,49 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             Item.GHOST_TYPING -> toggleBooleanSettingAndRefresh(item) { ghostHideTyping = it; invalidateGhostPolicy() }
             Item.GHOST_RECORDING -> toggleBooleanSettingAndRefresh(item) { ghostHideRecording = it; invalidateGhostPolicy() }
             Item.GHOST_STORIES -> toggleBooleanSettingAndRefresh(item) { ghostHideStories = it; invalidateGhostPolicy() }
-            Item.SAVE_DELETED -> toggleBooleanSettingAndRefresh(item) { saveDeletedMessages = it }
+            Item.SAVE_DELETED -> toggleHistory(item, saveDeletedMessages, "Silinen mesajları sakla",
+                "Başkalarının sildiği mesajlar bu telefonda saklanır ve 🧹 işaretiyle gösterilir. " +
+                    "Kayıtlar yalnızca bu cihazda tutulur ve şifrelenmez; telefonuna erişen biri görebilir. " +
+                    "Karşı tarafın silmek istediği içeriği sakladığını unutma.",
+                { saveDeletedMessages = it }, UltimateHistory::purgeDeleted)
+            Item.SAVE_BOTS -> toggleBooleanSettingAndRefresh(item) { saveHistoryForBots = it }
             Item.CLEAN_LINKS -> toggleBooleanSettingAndRefresh(item) { cleanTrackingParams = it }
             Item.CHECK_UPDATE -> UltimateUpdater.check(parentActivity, true)
             Item.SOURCE_CODE -> Browser.openUrl(parentActivity, "https://github.com/${UltimateUpdater.REPO}/tree/ultimate/dev")
             Item.BASED_ON_EXTERA -> Browser.openUrl(parentActivity, "https://github.com/exteraSquad/exteraGram")
             Item.TRANSFER -> presentFragment(TransferActivity())
             Item.GHOST_RULES -> presentFragment(GhostRulesActivity())
-            Item.SAVE_EDITED -> toggleBooleanSettingAndRefresh(item) { saveEditedMessages = it }
+            Item.SAVE_EDITED -> toggleHistory(item, saveEditedMessages, "Düzenleme geçmişini sakla",
+                "Düzenlenen mesajların önceki metinleri bu telefonda saklanır (mesaj başına en fazla 50 sürüm). " +
+                    "Kayıtlar yalnızca bu cihazda tutulur ve şifrelenmez.",
+                { saveEditedMessages = it }, UltimateHistory::purgeEdits)
             Item.DOWNLOADS -> presentFragment(DownloadCenterActivity())
             Item.BLOCK_WATCH -> presentFragment(BlockWatchActivity())
             Item.FILTERS -> presentFragment(MessageFiltersActivity())
         }
+    }
+
+    /**
+     * History switches ask for explicit consent when turned on, and offer to
+     * delete what was already saved when turned off.
+     */
+    private fun toggleHistory(item: UItem, current: Boolean, title: String, consent: String, set: (Boolean) -> Unit, purge: () -> Unit) {
+        if (!current) {
+            AlertDialog.Builder(parentActivity)
+                .setTitle(title)
+                .setMessage(consent)
+                .setPositiveButton("Aç") { _, _ -> toggleBooleanSettingAndRefresh(item) { set(it) } }
+                .setNegativeButton("Vazgeç", null)
+                .show()
+        } else {
+            toggleBooleanSettingAndRefresh(item) { set(it) }
+            AlertDialog.Builder(parentActivity)
+                .setTitle("Kaydedilenler silinsin mi?")
+                .setMessage("Özellik kapandı. Şimdiye kadar bu cihazda saklananları da silmek ister misin?")
+                .setPositiveButton("Sil") { _, _ -> purge() }
+                .setNegativeButton("Kalsın", null)
+                .show()
+        }
+        listView.adapter.update(true)
     }
 }

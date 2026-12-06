@@ -80,6 +80,11 @@ public final class DeletedRegistry {
         if (set.isEmpty()) byDialog.remove(new Key(account, dialogId));
     }
 
+    /** Forget everything (history purge). */
+    public synchronized void clearAll() {
+        byDialog.clear();
+    }
+
     public synchronized int count(int account, long dialogId) {
         Set<Integer> set = byDialog.get(new Key(account, dialogId));
         return set == null ? 0 : set.size();
