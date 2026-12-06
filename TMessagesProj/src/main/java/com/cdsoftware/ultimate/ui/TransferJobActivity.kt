@@ -97,7 +97,8 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         items.add(uButton(ID_MIN_DURATION, "En kısa süre", R.drawable.msg_recent, value = durationText(f.minDuration), searchable = false))
         items.add(uButton(ID_MAX_DURATION, "En uzun süre", R.drawable.msg_recent, value = durationText(f.maxDuration), searchable = false))
         items.add(uButton(ID_DATE, "Tarih", R.drawable.msg_calendar2, value = dateText(f.fromDate), searchable = false))
-        items.add(UItem.asShadow("En küçük dosya sınırı yazı mesajlarını, en kısa süre sınırı ise süresi olmayan mesajları (yazı, fotoğraf) da eler."))
+        items.add(UItem.asShadow("En küçük dosya sınırı yazı mesajlarını, en kısa süre sınırı ise süresi olmayan mesajları (yazı, fotoğraf) da eler." +
+            if (j.lastId > 0) " Tür ve filtre değişiklikleri yalnızca henüz aktarılmamış mesajlara uygulanır; daha önce geçilen mesajlar için Baştan başlat'ı kullan." else ""))
 
         items.add(UItem.asHeader("Seçenekler"))
         items.add(uCheck(ID_DROP_AUTHOR, "Kaynak adını gizle", j.dropAuthor, subtext = "Mesajlar \"iletildi\" etiketi olmadan gönderilir", searchable = false))
@@ -117,6 +118,7 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
             item.id == ID_RESET && editable -> confirm("Baştan başlatılsın mı?", "Kaynaktaki en eski mesajdan itibaren tekrar aktarılır; daha önce gönderilenler ikinci kez gönderilebilir.") {
                 j.lastId = 0
                 j.sent = 0
+                j.skipped = 0
                 engine.pause(j)
             }
             item.id == ID_DELETE -> confirm("Aktarma silinsin mi?", "Hedefe gönderilmiş mesajlar silinmez; yalnızca bu aktarma listeden kalkar.") {

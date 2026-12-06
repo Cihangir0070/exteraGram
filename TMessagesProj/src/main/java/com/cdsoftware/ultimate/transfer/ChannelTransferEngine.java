@@ -55,6 +55,8 @@ public final class ChannelTransferEngine {
         public TransferPlan.Filter filter = new TransferPlan.Filter();
         public int lastId;
         public int sent;
+        /** Messages Telegram refused one by one (deleted meanwhile, invalid); skipped, not fatal. */
+        public int skipped;
         public volatile Status status = Status.PAUSED;
         public String error;
 
@@ -62,7 +64,7 @@ public final class ChannelTransferEngine {
             JSONObject o = new JSONObject();
             o.put("id", id).put("account", account).put("source", sourceId).put("target", targetId)
                     .put("topic", topicId).put("dropAuthor", dropAuthor).put("silent", silent)
-                    .put("lastId", lastId).put("sent", sent).put("status", status.name())
+                    .put("lastId", lastId).put("sent", sent).put("skipped", skipped).put("status", status.name())
                     .put("error", error == null ? "" : error)
                     .put("minSize", filter.minSize).put("maxSize", filter.maxSize)
                     .put("minDuration", filter.minDuration).put("maxDuration", filter.maxDuration)
@@ -84,6 +86,7 @@ public final class ChannelTransferEngine {
             j.silent = o.optBoolean("silent", true);
             j.lastId = o.optInt("lastId");
             j.sent = o.optInt("sent");
+            j.skipped = o.optInt("skipped");
             try {
                 j.status = Status.valueOf(o.optString("status", "PAUSED"));
             } catch (IllegalArgumentException e) {
@@ -117,6 +120,10 @@ public final class ChannelTransferEngine {
     private static final String PREFS = "ultimate_transfer";
     private static final int PAGE = 100;
     private static final long PAUSE_BETWEEN_BATCHES_MS = 1500;
+    /** Longer flood waits stop the job with a message instead of sleeping for hours. */
+    private static final int MAX_FLOOD_SLEEP_SEC = 15 * 60;
+    /** forwardMessages flag for top_msg_id (forum topic), TL layer field flags.9. */
+    private static final int FLAG_TOP_MSG_ID = 1 << 9;
 
     private static ChannelTransferEngine instance;
     private final List<Job> jobs = new ArrayList<>();
@@ -199,7 +206,7 @@ public final class ChannelTransferEngine {
                 req.min_id = j.lastId;
                 Result r = call(j.account, req);
                 if (r.floodWait > 0) {
-                    sleep(r.floodWait * 1000L);
+                    if (!floodSleep(j, r.floodWait)) return;
                     continue;
                 }
                 if (r.error != null) {
@@ -219,7 +226,12 @@ public final class ChannelTransferEngine {
                 }
                 for (List<Integer> batch : TransferPlan.batches(page, j.filter, Collections.emptySet())) {
                     if (j.status != Status.RUNNING) return;
-                    if (!forward(j, from, to, batch)) return;
+                    if (!forwardOrSkip(j, from, to, batch)) return;
+                    // progress is saved per batch: pausing or a crash never re-sends this batch
+                    synchronized (this) {
+                        j.lastId = Math.max(j.lastId, Collections.max(batch));
+                        save();
+                    }
                     sleep(PAUSE_BETWEEN_BATCHES_MS);
                 }
                 synchronized (this) {
@@ -234,8 +246,60 @@ public final class ChannelTransferEngine {
         }
     }
 
-    /** @return false if the job must stop. Retries flood waits. */
-    private boolean forward(Job j, TLRPC.InputPeer from, TLRPC.InputPeer to, List<Integer> ids) {
+    /**
+     * Forwards a batch; if Telegram rejects the batch because of one bad message,
+     * retries the messages one by one and skips (counts) the ones it still refuses.
+     *
+     * @return false if the job must stop
+     */
+    private boolean forwardOrSkip(Job j, TLRPC.InputPeer from, TLRPC.InputPeer to, List<Integer> ids) {
+        int res = forward(j, from, to, ids);
+        if (res == FWD_OK) return true;
+        if (res == FWD_STOP) return false;
+        if (ids.size() == 1) {
+            synchronized (this) {
+                j.skipped++;
+                save();
+            }
+            changed();
+            return true;
+        }
+        for (Integer id : ids) {
+            if (j.status != Status.RUNNING) return false;
+            int one = forward(j, from, to, Collections.singletonList(id));
+            if (one == FWD_STOP) return false;
+            if (one == FWD_SKIP) {
+                synchronized (this) {
+                    j.skipped++;
+                    save();
+                }
+                changed();
+            }
+            sleep(PAUSE_BETWEEN_BATCHES_MS / 3);
+        }
+        return true;
+    }
+
+    private static final int FWD_OK = 0, FWD_STOP = 1, FWD_SKIP = 2;
+
+    /** Errors caused by individual messages, not by the job itself. */
+    private static boolean isPerMessageError(String error) {
+        return error.contains("MESSAGE_ID_INVALID") || error.contains("MESSAGE_IDS_EMPTY")
+                || error.contains("RANDOM_ID_DUPLICATE") || error.contains("MEDIA_EMPTY")
+                || error.contains("MESSAGE_EMPTY") || error.contains("GROUPED_MEDIA_INVALID");
+    }
+
+    private boolean floodSleep(Job j, int seconds) {
+        if (seconds > MAX_FLOOD_SLEEP_SEC) {
+            fail(j, "Telegram " + (seconds / 60) + " dakika beklemeni istiyor. Sonra Devam et'e bas.");
+            return false;
+        }
+        sleep(seconds * 1000L);
+        return j.status == Status.RUNNING;
+    }
+
+    /** @return FWD_OK, FWD_SKIP (per-message error) or FWD_STOP. Retries flood waits. */
+    private int forward(Job j, TLRPC.InputPeer from, TLRPC.InputPeer to, List<Integer> ids) {
         while (j.status == Status.RUNNING) {
             TLRPC.TL_messages_forwardMessages req = new TLRPC.TL_messages_forwardMessages();
             req.from_peer = from;
@@ -246,20 +310,23 @@ public final class ChannelTransferEngine {
             req.silent = j.silent;
             if (j.topicId != 0) {
                 req.top_msg_id = (int) j.topicId;
-                req.flags |= 512;
+                req.flags |= FLAG_TOP_MSG_ID;
             }
             Result r = call(j.account, req);
             if (r.floodWait > 0) {
-                sleep(r.floodWait * 1000L);
+                if (!floodSleep(j, r.floodWait)) return FWD_STOP;
                 continue;
             }
             if (r.error != null) {
+                if (isPerMessageError(r.error)) {
+                    return FWD_SKIP;
+                }
                 if (r.error.contains("FORWARDS_RESTRICTED") || r.error.contains("NOFORWARDS")) {
                     fail(j, "Bu kanal aktarıma kapalı (içerik kaydetme kısıtlı). Aktarılamaz.");
                 } else {
                     fail(j, "Aktarım hatası: " + r.error);
                 }
-                return false;
+                return FWD_STOP;
             }
             if (r.response instanceof TLRPC.Updates) {
                 MessagesController.getInstance(j.account).processUpdates((TLRPC.Updates) r.response, false);
@@ -269,9 +336,9 @@ public final class ChannelTransferEngine {
                 save();
             }
             changed();
-            return true;
+            return FWD_OK;
         }
-        return false;
+        return FWD_STOP;
     }
 
     private static Msg toMsg(TLRPC.Message m) {

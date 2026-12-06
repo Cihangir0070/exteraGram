@@ -138,5 +138,6 @@ internal fun statusText(job: ChannelTransferEngine.Job): String {
         Status.ERROR -> "Hata: ${job.error ?: "bilinmiyor"}"
         null -> ""
     }
-    return "$state · ${job.sent} mesaj aktarıldı"
+    val skipped = if (job.skipped > 0) " · ${job.skipped} atlandı" else ""
+    return "$state · ${job.sent} mesaj aktarıldı$skipped"
 }
