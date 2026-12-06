@@ -100,8 +100,14 @@ jobs:
           # NDK and platform come from build.gradle so CI and local builds always match.
           NDK=$(grep -oP 'ndkVersion\s*=?\s*"\K[0-9.]+' TMessagesProj/build.gradle | head -1)
           API=$(grep -oP 'compileSdkVersion\s+\K[0-9]+' TMessagesProj/build.gradle | head -1)
-          echo "Using NDK $NDK, platform android-$API"
-          $SDKM "ndk;$NDK" "$CMAKE4" "build-tools;36.0.0" "platforms;android-$API" > /dev/null
+          LIST=$($SDKM --list 2>/dev/null)
+          PLATFORM=$(echo "$LIST" | grep -oE "platforms;android-$API(\.[0-9]+)?" | sort -V | tail -1)
+          echo "Using NDK $NDK, ${PLATFORM:-platform android-$API (not offered, AGP will fetch it)}, $CMAKE4"
+          # Each package on its own: a package the runner's SDK repository does not offer
+          # must not fail the build (AGP downloads what is still missing, as before).
+          for PKG in "ndk;$NDK" "$CMAKE4" "build-tools;36.0.0" $PLATFORM; do
+            $SDKM "$PKG" > /dev/null || echo "::warning::sdkmanager could not install $PKG; Gradle will try to fetch it"
+          done
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           echo "python.build=$(which python3)" >> local.properties
 
