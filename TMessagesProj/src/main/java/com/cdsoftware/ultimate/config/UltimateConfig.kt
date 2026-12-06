@@ -1,5 +1,5 @@
 /*
- * AyuGram Ultimate (working name) — based on exteraGram
+ * Montengram — based on exteraGram
  * (https://github.com/exteraSquad/exteraGram) and AyuGram.
  * Licensed under the GNU GPL v. 3 or later.
  */
@@ -29,9 +29,8 @@ import org.telegram.messenger.FileLog
  * Keys carry an "ult_" prefix so they never collide with upstream keys.
  */
 
-// ---- 1. Privacy centre (Ghost Mode) — wired to the Ayu engine in stage 3 ----
+// ---- 1. Privacy centre (Ghost Mode) ----
 var ghostActiveProfile by StringPref("normal", "ult_ghostActiveProfile")
-var ghostToggleInDrawer by BooleanPref(true, "ult_ghostToggleInDrawer")
 var ghostMarkReadAfterSend by BooleanPref(true, "ult_ghostMarkReadAfterSend")
 var ghostOfflineAfterSend by BooleanPref(false, "ult_ghostOfflineAfterSend")
 private var ghostRulesJson by StringPref("", "ult_ghostRules")
@@ -46,29 +45,23 @@ var ghostHideStories by BooleanPref(true, "ult_ghostHideStories")
 // ---- 2. Message management (Ayu message history) ----
 var saveDeletedMessages by BooleanPref(false, "ult_saveDeletedMessages") // opt-in with consent dialog
 var saveEditedMessages by BooleanPref(false, "ult_saveEditedMessages") // opt-in with consent dialog
-var saveMediaInHistory by BooleanPref(true, "ult_saveMediaInHistory")
 var saveHistoryForBots by BooleanPref(false, "ult_saveHistoryForBots")
 var deletedMark by StringPref("🧹", "ult_deletedMark")
-var editedMark by StringPref("✏️", "ult_editedMark")
 var regexFiltersEnabled by BooleanPref(false, "ult_regexFiltersEnabled")
 var filterWords by StringPref("", "ult_filterWords")
 var filterBlockedUsers by BooleanPref(false, "ult_filterBlockedUsers")
 var filterInPrivate by BooleanPref(false, "ult_filterInPrivate")
 
-// ---- 4. Media & download centre (stage 6) ----
+// ---- 4. Media & download centre ----
 var downloadMaxParallel by IntegerPref(3, "ult_downloadMaxParallel")
 var downloadAutoRetry by IntegerPref(3, "ult_downloadAutoRetry")
 var downloadSkipDuplicates by BooleanPref(true, "ult_downloadSkipDuplicates")
 var downloadTreeUri by StringPref("", "ult_downloadTreeUri")
-var downloadCentreButtonInChat by BooleanPref(true, "ult_downloadCentreButtonInChat")
 
 // ---- 8. Security centre ----
 var cleanTrackingParams by BooleanPref(true, "ult_cleanTrackingParams")
 var extraTrackingParams by StringSetPref(emptySet(), "ult_extraTrackingParams")
-var confirmExternalLinks by BooleanPref(false, "ult_confirmExternalLinks")
 
-// ---- 6. AI centre: nothing leaves the device until this is true ----
-var aiConsentGiven by BooleanPref(false, "ult_aiConsentGiven")
 
 /* ---------------------------------------------------------------------- */
 
@@ -83,12 +76,12 @@ private data class StoredRule(
  * list before a backup runs. Call once from ApplicationLoader.onCreate (stage 2 hook).
  */
 fun init() {
-    ghostActiveProfile; ghostToggleInDrawer; ghostMarkReadAfterSend; ghostOfflineAfterSend; ghostRulesJson
+    ghostActiveProfile; ghostMarkReadAfterSend; ghostOfflineAfterSend; ghostRulesJson
     ghostHideRead; ghostHideOnline; ghostHideTyping; ghostHideRecording; ghostHideStories
-    saveDeletedMessages; saveEditedMessages; saveMediaInHistory; saveHistoryForBots
-    deletedMark; editedMark; regexFiltersEnabled; filterWords; filterBlockedUsers; filterInPrivate; blockWatch
-    downloadMaxParallel; downloadAutoRetry; downloadSkipDuplicates; downloadTreeUri; downloadCentreButtonInChat
-    cleanTrackingParams; extraTrackingParams; confirmExternalLinks; aiConsentGiven
+    saveDeletedMessages; saveEditedMessages; saveHistoryForBots
+    deletedMark; regexFiltersEnabled; filterWords; filterBlockedUsers; filterInPrivate; blockWatch
+    downloadMaxParallel; downloadAutoRetry; downloadSkipDuplicates; downloadTreeUri
+    cleanTrackingParams; extraTrackingParams
 }
 
 /** Lazily built, rebuilt after any rule change. */

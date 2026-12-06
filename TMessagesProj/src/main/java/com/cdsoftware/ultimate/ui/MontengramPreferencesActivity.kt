@@ -13,6 +13,8 @@ import com.cdsoftware.ultimate.config.ghostHideRead
 import com.cdsoftware.ultimate.config.ghostHideRecording
 import com.cdsoftware.ultimate.config.ghostHideStories
 import com.cdsoftware.ultimate.config.ghostHideTyping
+import com.cdsoftware.ultimate.config.ghostMarkReadAfterSend
+import com.cdsoftware.ultimate.config.ghostOfflineAfterSend
 import com.cdsoftware.ultimate.config.invalidateGhostPolicy
 import com.cdsoftware.ultimate.config.isGhostModeOn
 import com.cdsoftware.ultimate.config.saveDeletedMessages
@@ -54,7 +56,9 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         DOWNLOADS,
         BLOCK_WATCH,
         FILTERS,
-        SAVE_BOTS
+        SAVE_BOTS,
+        GHOST_READ_AFTER_SEND,
+        GHOST_OFFLINE_AFTER_SEND
     }
 
     override fun getTitle(): String = "Montengram"
@@ -74,6 +78,8 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             items.add(uCheck(Item.GHOST_TYPING, "\"Yazıyor\" gösterme", ghostHideTyping))
             items.add(uCheck(Item.GHOST_RECORDING, "Ses kaydı ve dosya yükleme göstergesini gizle", ghostHideRecording))
             items.add(uCheck(Item.GHOST_STORIES, "Hikâye görüntülemeyi gizle", ghostHideStories))
+            items.add(uCheck(Item.GHOST_READ_AFTER_SEND, "Yanıt verince okundu işaretle", ghostMarkReadAfterSend, "Bir sohbete mesaj gönderdiğinde o sohbet karşı tarafta okundu görünür"))
+            items.add(uCheck(Item.GHOST_OFFLINE_AFTER_SEND, "Gönderince çevrimdışı ol", ghostOfflineAfterSend, "Mesajdan hemen sonra çevrimdışı durumu gönderilir"))
         }
         items.add(uButton(Item.GHOST_RULES, "Kişiye özel kurallar", R.drawable.msg_contacts, subtext = "Belirli sohbetlerde farklı davran"))
         val newBlocks = com.cdsoftware.ultimate.contacts.BlockWatch.unseenLikely(currentAccount)
@@ -168,6 +174,8 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
                     "Karşı tarafın silmek istediği içeriği sakladığını unutma.",
                 { saveDeletedMessages = it }, UltimateHistory::purgeDeleted)
             Item.SAVE_BOTS -> toggleBooleanSettingAndRefresh(item) { saveHistoryForBots = it }
+            Item.GHOST_READ_AFTER_SEND -> toggleBooleanSettingAndRefresh(item) { ghostMarkReadAfterSend = it }
+            Item.GHOST_OFFLINE_AFTER_SEND -> toggleBooleanSettingAndRefresh(item) { ghostOfflineAfterSend = it }
             Item.CLEAN_LINKS -> toggleBooleanSettingAndRefresh(item) { cleanTrackingParams = it }
             Item.CHECK_UPDATE -> UltimateUpdater.check(parentActivity, true)
             Item.SOURCE_CODE -> Browser.openUrl(parentActivity, "https://github.com/${UltimateUpdater.REPO}/tree/ultimate/dev")
