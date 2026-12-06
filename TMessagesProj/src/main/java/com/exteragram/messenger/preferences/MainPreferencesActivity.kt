@@ -89,8 +89,8 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         items.add(UItem.asCustomShadow(headerSettingsCell, 198).setId(PreferenceItem.HEADER_CELL.id))
 
         items.add(UItem.asHeader(getString(R.string.Categories)))
-        // ULTIMATE: Montengram's own settings (Ghost Mode, deleted messages, updates)
-        items.add(uButton(PreferenceItem.MONTENGRAM_CATEGORY, "Montengram", R.drawable.msg_secret, linkAlias = "montengram"))
+        // ULTIMATE: Montegram's own settings (Ghost Mode, deleted messages, updates)
+        items.add(uButton(PreferenceItem.MONTENGRAM_CATEGORY, "Montegram", R.drawable.msg_secret, linkAlias = "montengram"))
         items.add(uButton(PreferenceItem.GENERAL_CATEGORY, getString(R.string.General), R.drawable.msg_media, linkAlias = "general"))
         items.add(uButton(PreferenceItem.APPEARANCE_CATEGORY, getString(R.string.Appearance), R.drawable.msg_theme, linkAlias = "appearance"))
         items.add(uButton(PreferenceItem.CHATS_CATEGORY, getString(R.string.SearchAllChatsShort), R.drawable.msg_discussion, linkAlias = "chats"))
@@ -98,7 +98,7 @@ class MainPreferencesActivity : BasePreferencesActivity(), NotificationCenter.No
         items.add(uButton(PreferenceItem.OTHER_CATEGORY, getString(R.string.LocalOther), R.drawable.msg_fave, linkAlias = "other"))
         items.add(UItem.asShadow())
 
-        // ULTIMATE: no exteraGram community / channel / Crowdin links in Montengram
+        // ULTIMATE: no exteraGram community / channel / Crowdin links in Montegram
         items.add(UItem.asHeader(getString(R.string.Links)))
         items.add(uButton(PreferenceItem.SOURCE_CODE, getString(R.string.SourceCode), R.drawable.msg_delete, "GitHub", showDivider = false, linkAlias = "sourceCode"))
         items.add(UItem.asShadow())

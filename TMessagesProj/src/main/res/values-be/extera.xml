@@ -10,7 +10,7 @@
 
 -->
 <resources>
-    <string name="Preferences">Налады Montengram</string>
+    <string name="Preferences">Налады Montegram</string>
     <!-- Main Menu -->
     <string name="Links">Спасылкі</string>
     <string name="Crowdin">Пераклад</string>
@@ -38,7 +38,7 @@
     <string name="WeatherPill">Надвор\'е</string>
     <string name="WeatherSettingsInfo">Выберыце спосаб вызначэння месцазнаходжання для паказу надвор\'я ў пошуку.</string>
     <string name="WeatherLocation">Вызначэнне месцазнаходжання</string>
-    <string name="WeatherLocationPermissionNo">Для паказу надвор\'я Montengram патрабуе доступу да вашага месцазнаходжання.</string>
+    <string name="WeatherLocationPermissionNo">Для паказу надвор\'я Montegram патрабуе доступу да вашага месцазнаходжання.</string>
     <string name="WeatherLocationPermissionGrant">Выдаць дазвол</string>
     <string name="WeatherLocationServicesEnable">Уключыць геалакацыю</string>
     <string name="WeatherPillTopInfo">Налады плашкі надвор\'я для стоса.</string>
@@ -641,7 +641,7 @@
     <string name="PauseOnMinimizeVideo">Відэа</string>
     <string name="PauseOnMinimizeVoice">Галасавыя паведамленні</string>
     <string name="PauseOnMinimizeRound">Відэапаведамленні</string>
-    <string name="PauseOnMinimizeInfo">Прыпыняе прайграванне мультымедыя, калі прылада заблакіравана або Montengram згорнуты.</string>
+    <string name="PauseOnMinimizeInfo">Прыпыняе прайграванне мультымедыя, калі прылада заблакіравана або Montegram згорнуты.</string>
     <string name="SwipeToPip">Правядзіце пальцам да PiP</string>
     <string name="UnmuteWithVolumeButtons">Уключэнне гуку відэа кнопкамі гучнасці</string>
     <string name="UnmuteWithVolumeButtonsInfo">Націсканне кнопкі гучнасці ўключыць гук відэа замест змены сістэмнай гучнасці.</string>
@@ -669,8 +669,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">Выдаліць уліковы запіс</string>
     <string name="ResetSettings">Скінуць налады</string>
-    <string name="ResetPreferences">**Montengram** Налады былі скінуты.</string>
-    <string name="ResetPreferencesInfo">Вы ўпэўненыя, што хочаце скінуць **усе** налады Montengram да значэнняў па змаўчанні?</string>
+    <string name="ResetPreferences">**Montegram** Налады былі скінуты.</string>
+    <string name="ResetPreferencesInfo">Вы ўпэўненыя, што хочаце скінуць **усе** налады Montegram да значэнняў па змаўчанні?</string>
     <!-- Donates -->
     <string name="SupportDevelopment">Падтрымаць распрацоўку</string>
     <string name="SupportDevelopmentInfo">Падтрымліваючы праект, вы не толькі спрыяеце яго развіццю, але і атрымліваеце ўнікальны значок.</string>
@@ -683,11 +683,11 @@
     <string name="SupporterBadgeReset">Скінуць па змаўчанні</string>
     <string name="SupporterBadgeName">Значок са стрэлкай %1$s</string>
     <string name="SupporterBadgeNameCustom">Значок %1$s</string>
-    <string name="SupporterOtherTitle">**%1$s** падтрымлівае Montengram</string>
+    <string name="SupporterOtherTitle">**%1$s** падтрымлівае Montegram</string>
     <string name="SupporterOtherSubtitle">Спонсары атрымліваюць гэтыя бонусы:</string>
     <string name="SupporterHowToGet">Як атрымаць</string>
     <string name="SupporterPerkBadge">Нумарны значок</string>
-    <string name="SupporterPerkBadgeInfo">Значок з вашым унікальным нумарам побач з імем, бачны ўсім карыстальнікам Montengram.</string>
+    <string name="SupporterPerkBadgeInfo">Значок з вашым унікальным нумарам побач з імем, бачны ўсім карыстальнікам Montegram.</string>
     <string name="SupporterPerkNowPlaying">Зараз грае</string>
     <string name="SupporterPerkNowPlayingInfo">Адлюстраванне трэка, які вы слухаеце ў Last.fm або stats.fm, непасрэдна ў вашым профілі.</string>
     <string name="SupporterPerkRegDate">Даты рэгістрацыі</string>
@@ -721,7 +721,7 @@
     <string name="BoostyInfo">Актыўна падтрымліваюць **exteraGram** на **Boosty**.</string>
     <string name="BoostyInfo2">Дзякуй за вашу падтрымку!</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">Усталёўваць плагіны можна толькі ў **Full-версіі Montengram**.</string>
+    <string name="PluginsNotSupported">Усталёўваць плагіны можна толькі ў **Full-версіі Montegram**.</string>
     <string name="Plugins">Плагіны</string>
     <string name="PluginsEngine">Рухавік плагінаў</string>
     <string name="EnablePluginsEngine">Уключыць рухавік плагінаў</string>
@@ -742,7 +742,7 @@
     <string name="PluginCatalogChannelNotFound">Канал не знойдзены.</string>
     <string name="PluginCatalogGitRepository">Git-рэпазіторый</string>
     <string name="PluginCatalogGitLoadFailed">Не ўдалося загрузіць рэпазіторый. Праверце спасылку і паспрабуйце зноў.</string>
-    <string name="PluginCatalogGitUnsupported">Для гэтага рэпазіторыя патрабуецца больш новая версія Montengram.</string>
+    <string name="PluginCatalogGitUnsupported">Для гэтага рэпазіторыя патрабуецца больш новая версія Montegram.</string>
     <string name="PluginCatalogOpenRepository">Адкрыць рэпазіторый</string>
     <string name="PluginCatalogRepositoryAdded">Рэпазіторый **%1$s** дададзены ў спіс.</string>
     <string name="PluginCatalogRepositoryRemoved">Рэпазіторый **%1$s** выдалены са спіса.</string>
@@ -969,7 +969,7 @@
     <string name="AreYouSureToLogin">Вы ўпэўненыя, што жадаеце ўвайсці ў гэты ўліковы запіс на іншай прыладзе?</string>
     <!-- AdBlock -->
     <string name="PageBlocked">Старонка заблакіравана</string>
-    <string name="PageBlockedDescription">Montengram прадухіліў загрузку наступнай старонкі:\n**%1$s**</string>
+    <string name="PageBlockedDescription">Montegram прадухіліў загрузку наступнай старонкі:\n**%1$s**</string>
     <string name="PageBlockedGoBack">Вярнуцца</string>
     <string name="BlockAds">Блакіраваць рэкламу</string>
     <string name="BlockedRequests_one">%1$d запыт заблакаваны</string>

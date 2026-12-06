@@ -1,5 +1,5 @@
 /*
- * Montengram — based on exteraGram (https://github.com/exteraSquad/exteraGram) and AyuGram.
+ * Montegram — based on exteraGram (https://github.com/exteraSquad/exteraGram) and AyuGram.
  * Licensed under the GNU GPL v. 3 or later.
  */
 
@@ -58,7 +58,7 @@ class BlockWatchActivity : BasePreferencesActivity(), NotificationCenter.Notific
         items.add(uButton(ID_SCAN, "Şimdi tara", R.drawable.msg_retry, subtext = scanText, accent = true, searchable = false))
         items.add(
             UItem.asShadow(
-                "Telegram engellendiğini kimseye kesin olarak söylemez. Montengram şu işaretlere bakar: kişinin son görülmesi " +
+                "Telegram engellendiğini kimseye kesin olarak söylemez. Montegram şu işaretlere bakar: kişinin son görülmesi " +
                     "\"uzun zaman önce\" olur ve profil fotoğrafı kaybolur. Önceden görebildiğin biri birden böyle olursa " +
                     "\"Büyük ihtimalle engelledi\" yazar. Hiç kullanılmayan eski hesaplar da benzer görünebilir."
             )

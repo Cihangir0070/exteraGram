@@ -1,4 +1,4 @@
-# Single source for the Montengram mountain logo (108x108 adaptive-icon grid; safe zone 18..90)
+# Single source for the Montegram mountain logo (108x108 adaptive-icon grid; safe zone 18..90)
 BG_TOP, BG_BOTTOM = "#0E2A47", "#1F5A92"
 PATHS = [
     ("#6FA8DC", "M18,80 L42,47 L52,59 L60,51 L90,80 Z"),          # far range

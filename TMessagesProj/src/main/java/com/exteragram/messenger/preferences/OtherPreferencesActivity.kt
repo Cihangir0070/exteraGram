@@ -157,7 +157,7 @@ class OtherPreferencesActivity : BasePreferencesActivity(), NotificationCenter.N
             "boosty" to IconInfo(R.drawable.boosty_icon, if (isDarkTheme) -0x111112 else -0xdbd4d4)
         )
 
-        // ULTIMATE: exteraGram's donation/supporter section is not shown in Montengram,
+        // ULTIMATE: exteraGram's donation/supporter section is not shown in Montegram,
         // so nobody donates to another project believing it supports this one.
         if (false) {
             items.add(UItem.asCustomShadow(supportBanner).setId(OtherItem.SUPPORT_BANNER.id))

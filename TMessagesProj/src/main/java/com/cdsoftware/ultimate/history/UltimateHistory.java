@@ -1,5 +1,5 @@
 /*
- * Montengram — based on exteraGram
+ * Montegram — based on exteraGram
  * (https://github.com/exteraSquad/exteraGram) and AyuGram.
  * Licensed under the GNU GPL v. 3 or later.
  *
@@ -96,7 +96,7 @@ public final class UltimateHistory {
     /**
      * Called from MessagesController (stage queue) for every server-side delete.
      * <p>
-     * Returning true means "Montengram handles this delete": the hook then skips
+     * Returning true means "Montegram handles this delete": the hook then skips
      * upstream's own handling. The decision whether a message is really kept is
      * made on the storage queue; every id that is NOT kept (no local copy, bot
      * chat with bot history off, database error) is handed back to upstream's
@@ -160,7 +160,7 @@ public final class UltimateHistory {
 
     /**
      * Upstream's handling of updateDeleteMessages / updateDeleteChannelMessages
-     * (MessagesController.processUpdateArray), for ids Montengram does not keep.
+     * (MessagesController.processUpdateArray), for ids Montegram does not keep.
      * Must run on the storage queue.
      */
     private static void applyUpstreamDelete(int account, long key, ArrayList<Integer> ids) {

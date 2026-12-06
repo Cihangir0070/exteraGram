@@ -1,5 +1,5 @@
 /*
- * Montengram — based on exteraGram
+ * Montegram — based on exteraGram
  * (https://github.com/exteraSquad/exteraGram) and AyuGram.
  * Licensed under the GNU GPL v. 3 or later.
  */
@@ -212,7 +212,7 @@ public final class UltimateUpdater {
         c.setReadTimeout(30000);
         c.setInstanceFollowRedirects(true);
         c.setRequestProperty("Accept", "application/vnd.github+json, application/octet-stream");
-        c.setRequestProperty("User-Agent", "Montengram/" + BuildConfig.ULTIMATE_BUILD);
+        c.setRequestProperty("User-Agent", "Montegram/" + BuildConfig.ULTIMATE_BUILD);
         int code = c.getResponseCode();
         if (code / 100 != 2) {
             c.disconnect();

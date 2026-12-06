@@ -1,4 +1,4 @@
-# Montengram (eski çalışma adı: AyuGram Ultimate)
+# Montegram (eski çalışma adı: AyuGram Ultimate)
 
 Bu dal (`ultimate/dev`), [exteraGram](https://github.com/exteraSquad/exteraGram) 13.2.2 kaynak
 kodu üzerine kurulmuş, **değiştirilmiş ve resmî olmayan** bir Telegram istemcisidir. exteraGram

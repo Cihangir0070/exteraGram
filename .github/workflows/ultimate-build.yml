@@ -1,4 +1,4 @@
-# Montengram — APK build and release channels.
+# Montegram — APK build and release channels.
 #
 #   push to ultimate/**           build + PRE-release "build-N" (beta channel). The in-app
 #                                 updater reads /releases/latest, which skips prereleases,
@@ -207,9 +207,9 @@ jobs:
           APKS=$(find TMessagesProj/build/outputs/apk -name '*.apk')
           test -n "$APKS"
           if [ "${{ steps.channel.outputs.channel }}" = "stable" ]; then
-            FLAGS="--latest"; TITLE="Montengram sürüm ${{ github.run_number }}"
+            FLAGS="--latest"; TITLE="Montegram sürüm ${{ github.run_number }}"
           else
-            FLAGS="--prerelease"; TITLE="Montengram beta ${{ github.run_number }}"
+            FLAGS="--prerelease"; TITLE="Montegram beta ${{ github.run_number }}"
           fi
           gh release create "build-${{ github.run_number }}" $APKS TMessagesProj/build/outputs/apk/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" $FLAGS \

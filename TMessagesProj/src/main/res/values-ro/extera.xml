@@ -10,7 +10,7 @@
 
 -->
 <resources>
-    <string name="Preferences">Preferințe Montengram</string>
+    <string name="Preferences">Preferințe Montegram</string>
     <!-- Main Menu -->
     <string name="Links">Link-uri</string>
     <string name="Crowdin">Traduceți</string>
@@ -37,7 +37,7 @@
     <string name="WeatherPill">Vreme</string>
     <string name="WeatherSettingsInfo">Alegeți cum să determinați locația pentru afișarea vremii în căutare.</string>
     <string name="WeatherLocation">Detectarea locației</string>
-    <string name="WeatherLocationPermissionNo">Montengram are nevoie de acces la locația dvs. pentru a afișa vremea curentă.</string>
+    <string name="WeatherLocationPermissionNo">Montegram are nevoie de acces la locația dvs. pentru a afișa vremea curentă.</string>
     <string name="WeatherLocationPermissionGrant">Acordă permisiune</string>
     <string name="WeatherLocationServicesEnable">Activează locația</string>
     <string name="WeatherPillTopInfo">Setări widget vreme pentru Stiva de pilule.</string>
@@ -352,7 +352,7 @@
     <string name="PauseOnMinimize">Auto Pauză</string>
     <string name="PauseOnMinimizeVoice">Voce</string>
     <string name="PauseOnMinimizeRound">Rotunjit</string>
-    <string name="PauseOnMinimizeInfo">Întrerupe redarea media atunci când dispozitivul este blocat sau Montengram este minimizat.</string>
+    <string name="PauseOnMinimizeInfo">Întrerupe redarea media atunci când dispozitivul este blocat sau Montegram este minimizat.</string>
     <string name="SwipeToPip">Glisați către PiP</string>
     <string name="UnmuteWithVolumeButtons">Dezmută videoclipurile cu butoanele de volum</string>
     <string name="UnmuteWithVolumeButtonsInfo">Apăsarea unui buton de volum va dezmuți videoclipul în loc să schimbe volumul sistemului.</string>
@@ -380,8 +380,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">Șterge contul</string>
     <string name="ResetSettings">Resetează setări</string>
-    <string name="ResetPreferences">Preferințele **Montengram** au fost resetate.</string>
-    <string name="ResetPreferencesInfo">Sunteți sigur că doriți să resetați **toate** preferințele Montengram la valorile implicite?</string>
+    <string name="ResetPreferences">Preferințele **Montegram** au fost resetate.</string>
+    <string name="ResetPreferencesInfo">Sunteți sigur că doriți să resetați **toate** preferințele Montegram la valorile implicite?</string>
     <!-- Donates -->
     <string name="SupportDevelopment">Suportă Dezvoltarea</string>
     <string name="SupportDevelopmentInfo">Sprijinind proiectul, nu doar contribuiți la dezvoltarea acestuia, ci primiți și o insignă unică.</string>
@@ -401,7 +401,7 @@
     <string name="BoostyInfo">Susțineți activ **exteraGram** pe **Boosty**.</string>
     <string name="BoostyInfo2">Vă mulțumim pentru susținere!</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">Instalarea pluginurilor este disponibilă doar în versiunea **Full** a **Montengram**.</string>
+    <string name="PluginsNotSupported">Instalarea pluginurilor este disponibilă doar în versiunea **Full** a **Montegram**.</string>
     <string name="Plugins">Plugin-uri</string>
     <string name="PluginsEngine">Motor Plugin-uri</string>
     <string name="EnablePluginsEngine">Activează motorul pentru plugin-uri</string>
@@ -492,7 +492,7 @@
     <string name="AreYouSureToLogin">Sunteți sigur că doriți să vă conectați la acest cont pe un alt dispozitiv?</string>
     <!-- AdBlock -->
     <string name="PageBlocked">Pagină blocată</string>
-    <string name="PageBlockedDescription">Montengram a împiedicat încărcarea următoarei pagini:\n**%1$s**</string>
+    <string name="PageBlockedDescription">Montegram a împiedicat încărcarea următoarei pagini:\n**%1$s**</string>
     <string name="PageBlockedGoBack">Înapoi</string>
     <!-- Other -->
     <string name="SetAsBadge">Setează ca insignă</string>

@@ -10,7 +10,7 @@
 
 -->
 <resources>
-    <string name="Preferences">Configurações do Montengram</string>
+    <string name="Preferences">Configurações do Montegram</string>
     <!-- Main Menu -->
     <string name="Crowdin">Tradução</string>
     <string name="Website">Site</string>
@@ -35,7 +35,7 @@
     <string name="WeatherPill">Clima</string>
     <string name="WeatherSettingsInfo">Escolha como determinar a localização para a exibição do clima na pesquisa.</string>
     <string name="WeatherLocation">Detecção de Localização</string>
-    <string name="WeatherLocationPermissionNo">Montengram precisa acessar sua localização para exibir o clima atual.</string>
+    <string name="WeatherLocationPermissionNo">Montegram precisa acessar sua localização para exibir o clima atual.</string>
     <string name="WeatherLocationPermissionGrant">Conceder Permissão</string>
     <string name="WeatherLocationServicesEnable">Ativar Localização</string>
     <string name="WeatherPillTopInfo">Configurações do widget do clima para o Pill Stack.</string>
@@ -419,7 +419,7 @@
     <string name="PauseOnMinimizeVideo">Vídeo</string>
     <string name="PauseOnMinimizeVoice">Voz</string>
     <string name="PauseOnMinimizeRound">Mensagens de Vídeos</string>
-    <string name="PauseOnMinimizeInfo">Pausa a reprodução de mídia quando o dispositivo está bloqueado ou Montengram é minimizado.</string>
+    <string name="PauseOnMinimizeInfo">Pausa a reprodução de mídia quando o dispositivo está bloqueado ou Montegram é minimizado.</string>
     <string name="SwipeToPip">Deslize para o PiP</string>
     <string name="UnmuteWithVolumeButtons">Reativar vídeos com botões de volume</string>
     <string name="UnmuteWithVolumeButtonsInfo">Pressionar um botão de volume irá reativar o vídeo em vez de alterar o volume do sistema.</string>
@@ -447,8 +447,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">Excluir Conta</string>
     <string name="ResetSettings">Redefinir Configurações</string>
-    <string name="ResetPreferences">As configurações do **Montengram** foram redefinidas.</string>
-    <string name="ResetPreferencesInfo">Você tem certeza que deseja redefinir **todas** as configurações do Montengram para seus padrões?</string>
+    <string name="ResetPreferences">As configurações do **Montegram** foram redefinidas.</string>
+    <string name="ResetPreferencesInfo">Você tem certeza que deseja redefinir **todas** as configurações do Montegram para seus padrões?</string>
     <!-- Donates -->
     <string name="SupportDevelopment">Apoie o Desenvolvimento</string>
     <string name="SupportDevelopmentInfo">Ao apoiar o projeto, você não só contribui para o seu desenvolvimento, mas também obtém um emblema único.</string>
@@ -468,7 +468,7 @@
     <string name="BoostyInfo">Apoie ativamente o **exteraGram** no **Boosty**.</string>
     <string name="BoostyInfo2">Obrigado pelo seu apoio!</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">Instalação do plugin está disponível apenas na versão **Full** do **Montengram**.</string>
+    <string name="PluginsNotSupported">Instalação do plugin está disponível apenas na versão **Full** do **Montegram**.</string>
     <string name="PluginsEngine">Sistema de Plugins</string>
     <string name="EnablePluginsEngine">Habilitar Sistema de Plugins</string>
     <string name="PluginsInfo">Você pode encontrar plugins em @exteraPlugins.</string>
@@ -584,7 +584,7 @@
     <string name="AreYouSureToLogin">Tem certeza que deseja fazer login nesta conta em outro dispositivo?</string>
     <!-- AdBlock -->
     <string name="PageBlocked">Página bloqueada</string>
-    <string name="PageBlockedDescription">Montengram impediu a seguinte página de carregar:\n**%1$s**</string>
+    <string name="PageBlockedDescription">Montegram impediu a seguinte página de carregar:\n**%1$s**</string>
     <string name="PageBlockedGoBack">Voltar</string>
     <string name="AdBlockFiltersLoading">Carregando Filtros…</string>
     <!-- Other -->

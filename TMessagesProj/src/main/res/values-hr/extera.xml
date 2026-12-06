@@ -10,7 +10,7 @@
 
 -->
 <resources>
-    <string name="Preferences">Montengram Postavke</string>
+    <string name="Preferences">Montegram Postavke</string>
     <!-- Main Menu -->
     <string name="Links">Linkovi</string>
     <string name="Crowdin">Prevedi</string>
@@ -37,7 +37,7 @@
     <string name="WeatherPill">Vrijeme</string>
     <string name="WeatherSettingsInfo">Odaberite kako odrediti lokaciju za prikaz vremena u pretrazi.</string>
     <string name="WeatherLocation">Detekcija lokacije</string>
-    <string name="WeatherLocationPermissionNo">Montengram treba pristup vašoj lokaciji za prikaz trenutnog vremena.</string>
+    <string name="WeatherLocationPermissionNo">Montegram treba pristup vašoj lokaciji za prikaz trenutnog vremena.</string>
     <string name="WeatherLocationPermissionGrant">Dodijeli dozvolu</string>
     <string name="WeatherLocationServicesEnable">Omogući lokaciju</string>
     <string name="WeatherPillTopInfo">Postavke widgeta za vrijeme za Stog pločica.</string>
@@ -354,7 +354,7 @@
     <string name="PauseOnMinimize">Automatska pauza</string>
     <string name="PauseOnMinimizeVoice">Glas</string>
     <string name="PauseOnMinimizeRound">Kružno</string>
-    <string name="PauseOnMinimizeInfo">Pauzira reprodukciju medija kada je uređaj zaključan ili je Montengram minimiziran.</string>
+    <string name="PauseOnMinimizeInfo">Pauzira reprodukciju medija kada je uređaj zaključan ili je Montegram minimiziran.</string>
     <string name="SwipeToPip">Povuci za PiP</string>
     <string name="UnmuteWithVolumeButtons">Uključi zvuk videa gumbima za glasnoću</string>
     <string name="UnmuteWithVolumeButtonsInfo">Pritiskom na gumb za glasnoću uključit će se zvuk videa umjesto promjene glasnoće sustava.</string>
@@ -382,8 +382,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">Izbriši račun</string>
     <string name="ResetSettings">Resetiraj postavke</string>
-    <string name="ResetPreferences">Preferencije **Montengram**-a su resetirane.</string>
-    <string name="ResetPreferencesInfo">Jeste li sigurni da želite resetirati **sve** preferencije Montengram-a na zadane vrijednosti?</string>
+    <string name="ResetPreferences">Preferencije **Montegram**-a su resetirane.</string>
+    <string name="ResetPreferencesInfo">Jeste li sigurni da želite resetirati **sve** preferencije Montegram-a na zadane vrijednosti?</string>
     <!-- Donates -->
     <string name="SupportDevelopment">Podržite razvoj</string>
     <string name="SupportDevelopmentInfo">Podržavajući projekt, ne samo da doprinosite njegovom razvoju već i dobivate jedinstvenu značku.</string>
@@ -403,7 +403,7 @@
     <string name="BoostyInfo">Aktivno podržite **exteraGram** na **Boosty**-u.</string>
     <string name="BoostyInfo2">Hvala na podršci!</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">Instalacija dodataka dostupna je samo u **Punoj** verziji **Montengram**-a.</string>
+    <string name="PluginsNotSupported">Instalacija dodataka dostupna je samo u **Punoj** verziji **Montegram**-a.</string>
     <string name="Plugins">Dodaci</string>
     <string name="PluginsEngine">Pogon dodataka</string>
     <string name="EnablePluginsEngine">Omogući pogon dodataka</string>
@@ -494,7 +494,7 @@
     <string name="AreYouSureToLogin">Jeste li sigurni da se želite prijaviti na ovaj račun na drugom uređaju?</string>
     <!-- AdBlock -->
     <string name="PageBlocked">Stranica blokirana</string>
-    <string name="PageBlockedDescription">Montengram je spriječio učitavanje sljedeće stranice:\n**%1$s**</string>
+    <string name="PageBlockedDescription">Montegram je spriječio učitavanje sljedeće stranice:\n**%1$s**</string>
     <string name="PageBlockedGoBack">Vrati se</string>
     <!-- Other -->
     <string name="SetAsBadge">Postavi kao značku</string>

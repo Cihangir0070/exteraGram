@@ -10,7 +10,7 @@
 
 -->
 <resources>
-    <string name="Preferences">Pengaturan Montengram</string>
+    <string name="Preferences">Pengaturan Montegram</string>
     <!-- Main Menu -->
     <string name="Links">Tautan</string>
     <string name="Website">Situs web</string>
@@ -33,7 +33,7 @@
     <string name="WeatherPill">Cuaca</string>
     <string name="WeatherSettingsInfo">Pilih cara menentukan lokasi untuk tampilan cuaca di pencarian.</string>
     <string name="WeatherLocation">Deteksi Lokasi</string>
-    <string name="WeatherLocationPermissionNo">Montengram memerlukan akses ke lokasi Anda untuk menampilkan cuaca saat ini.</string>
+    <string name="WeatherLocationPermissionNo">Montegram memerlukan akses ke lokasi Anda untuk menampilkan cuaca saat ini.</string>
     <string name="WeatherLocationPermissionGrant">Berikan Izin</string>
     <string name="WeatherLocationServicesEnable">Aktifkan Lokasi</string>
     <string name="WeatherPillTopInfo">Pengaturan widget Cuaca untuk Tumpukan Pil.</string>
@@ -346,7 +346,7 @@
     <string name="PauseOnMinimize">Jeda Otomatis</string>
     <string name="PauseOnMinimizeVoice">Suara</string>
     <string name="PauseOnMinimizeRound">Lingkaran</string>
-    <string name="PauseOnMinimizeInfo">Menjeda pemutaran media saat perangkat dikunci atau Montengram diminimalkan.</string>
+    <string name="PauseOnMinimizeInfo">Menjeda pemutaran media saat perangkat dikunci atau Montegram diminimalkan.</string>
     <string name="SwipeToPip">Geser ke PiP</string>
     <string name="UnmuteWithVolumeButtons">Nyalakan Suara Video dengan Tombol Volume</string>
     <string name="UnmuteWithVolumeButtonsInfo">Menekan tombol volume akan menyalakan suara video, bukan mengubah volume sistem.</string>
@@ -374,8 +374,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">Hapus Akun</string>
     <string name="ResetSettings">Atur Ulang Pengaturan</string>
-    <string name="ResetPreferences">Preferensi **Montengram** telah direset.</string>
-    <string name="ResetPreferencesInfo">Apakah Anda yakin ingin mereset **semua** preferensi Montengram ke default?</string>
+    <string name="ResetPreferences">Preferensi **Montegram** telah direset.</string>
+    <string name="ResetPreferencesInfo">Apakah Anda yakin ingin mereset **semua** preferensi Montegram ke default?</string>
     <!-- Donates -->
     <string name="SupportDevelopment">Dukung Pengembangan</string>
     <string name="SupportDevelopmentInfo">Dengan mendukung proyek ini, Anda tidak hanya berkontribusi pada pengembangannya tetapi juga mendapatkan lencana unik.</string>
@@ -395,7 +395,7 @@
     <string name="BoostyInfo">Dukung secara aktif **exteraGram** di **Boosty**.</string>
     <string name="BoostyInfo2">Terima kasih atas dukungan Anda!</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">Instalasi plugin hanya tersedia dalam versi **Penuh** dari **Montengram**.</string>
+    <string name="PluginsNotSupported">Instalasi plugin hanya tersedia dalam versi **Penuh** dari **Montegram**.</string>
     <string name="Plugins">Plugin</string>
     <string name="PluginsEngine">Mesin Plugin</string>
     <string name="EnablePluginsEngine">Aktifkan Mesin Plugin</string>
@@ -485,7 +485,7 @@
     <string name="AreYouSureToLogin">Apakah Anda yakin ingin masuk ke akun ini di perangkat lain?</string>
     <!-- AdBlock -->
     <string name="PageBlocked">Halaman diblokir</string>
-    <string name="PageBlockedDescription">Montengram telah mencegah pemuatan halaman berikut:\n**%1$s**</string>
+    <string name="PageBlockedDescription">Montegram telah mencegah pemuatan halaman berikut:\n**%1$s**</string>
     <string name="PageBlockedGoBack">Kembali</string>
     <!-- Other -->
     <string name="SetAsBadge">Atur sebagai Lencana</string>

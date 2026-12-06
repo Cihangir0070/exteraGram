@@ -1,5 +1,5 @@
 /*
- * Montengram — based on exteraGram (https://github.com/exteraSquad/exteraGram) and AyuGram.
+ * Montegram — based on exteraGram (https://github.com/exteraSquad/exteraGram) and AyuGram.
  * Licensed under the GNU GPL v. 3 or later.
  */
 
@@ -100,7 +100,7 @@ public class TransferService extends Service implements NotificationCenter.Notif
             builder = new NotificationCompat.Builder(ApplicationLoader.applicationContext);
             builder.setSmallIcon(android.R.drawable.stat_sys_upload);
             builder.setChannelId(NotificationsController.OTHER_NOTIFICATIONS_CHANNEL);
-            builder.setContentTitle("Montengram");
+            builder.setContentTitle("Montegram");
             builder.setOngoing(true);
             builder.setOnlyAlertOnce(true);
             builder.setProgress(0, 0, true);

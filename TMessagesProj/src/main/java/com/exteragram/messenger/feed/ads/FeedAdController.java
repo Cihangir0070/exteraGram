@@ -88,7 +88,7 @@ public final class FeedAdController {
     }
 
     public boolean isEnabled() {
-        // ULTIMATE: Montengram shows no ads from exteraGram's ad channel
+        // ULTIMATE: Montegram shows no ads from exteraGram's ad channel
         if (true) return false;
         return RemoteUtils.getBooleanConfigValue(KEY_ENABLED, true) && !eligibleAds.isEmpty();
     }

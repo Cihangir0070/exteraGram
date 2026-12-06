@@ -10,7 +10,7 @@
 
 -->
 <resources>
-    <string name="Preferences">Montengram 設定</string>
+    <string name="Preferences">Montegram 設定</string>
     <!-- Main Menu -->
     <string name="Links">リンク</string>
     <string name="Crowdin">翻訳</string>
@@ -37,7 +37,7 @@
     <string name="WeatherPill">天気</string>
     <string name="WeatherSettingsInfo">検索時の天気表示に使用する位置情報の決定方法を選択します。</string>
     <string name="WeatherLocation">位置情報の検出</string>
-    <string name="WeatherLocationPermissionNo">現在の天気を表示するには、Montengramが位置情報へのアクセスを必要とします。</string>
+    <string name="WeatherLocationPermissionNo">現在の天気を表示するには、Montegramが位置情報へのアクセスを必要とします。</string>
     <string name="WeatherLocationPermissionGrant">許可する</string>
     <string name="WeatherLocationServicesEnable">位置情報を有効にする</string>
     <string name="WeatherPillTopInfo">ピルスタック用の天気ウィジェット設定。</string>
@@ -358,7 +358,7 @@
     <string name="PauseOnMinimizeVideo">ビデオ</string>
     <string name="PauseOnMinimizeVoice">音声</string>
     <string name="PauseOnMinimizeRound">ラウンド</string>
-    <string name="PauseOnMinimizeInfo">デバイスがロックされているか、Montengramが最小化されている場合、メディアの再生を一時停止します。</string>
+    <string name="PauseOnMinimizeInfo">デバイスがロックされているか、Montegramが最小化されている場合、メディアの再生を一時停止します。</string>
     <string name="SwipeToPip">スワイプしてPiP</string>
     <string name="UnmuteWithVolumeButtons">音量ボタンでビデオのミュートを解除</string>
     <string name="UnmuteWithVolumeButtonsInfo">音量ボタンを押すと、システム音量を変更する代わりにビデオのミュートが解除されます。</string>
@@ -388,8 +388,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">アカウントを削除</string>
     <string name="ResetSettings">設定をリセット</string>
-    <string name="ResetPreferences">**Montengram** の設定がリセットされました。</string>
-    <string name="ResetPreferencesInfo">**すべての** Montengram の設定をデフォルトにリセットしてもよろしいですか？</string>
+    <string name="ResetPreferences">**Montegram** の設定がリセットされました。</string>
+    <string name="ResetPreferencesInfo">**すべての** Montegram の設定をデフォルトにリセットしてもよろしいですか？</string>
     <!-- Donates -->
     <string name="SupportDevelopment">開発を支援</string>
     <string name="SupportDevelopmentInfo">プロジェクトを支援することで、開発に貢献するだけでなく、ユニークなバッジも入手できます。</string>
@@ -409,7 +409,7 @@
     <string name="BoostyInfo">**Boosty** で **exteraGram** を積極的にサポートしてください。</string>
     <string name="BoostyInfo2">ご支援ありがとうございます！</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">プラグインのインストールは **Montengram** の **Full** バージョンでのみ利用可能です。</string>
+    <string name="PluginsNotSupported">プラグインのインストールは **Montegram** の **Full** バージョンでのみ利用可能です。</string>
     <string name="Plugins">プラグイン</string>
     <string name="PluginsEngine">プラグインエンジン</string>
     <string name="EnablePluginsEngine">プラグインエンジンを有効にする</string>
@@ -502,7 +502,7 @@
     <string name="AreYouSureToLogin">別のデバイスでこのアカウントにログインしてもよろしいですか？</string>
     <!-- AdBlock -->
     <string name="PageBlocked">ページがブロックされました</string>
-    <string name="PageBlockedDescription">Montengramは次のページの読み込みをブロックしました:
+    <string name="PageBlockedDescription">Montegramは次のページの読み込みをブロックしました:
 **%1$s**</string>
     <string name="PageBlockedGoBack">戻る</string>
     <string name="AdBlockFiltersLoading">フィルターを読み込み中…</string>

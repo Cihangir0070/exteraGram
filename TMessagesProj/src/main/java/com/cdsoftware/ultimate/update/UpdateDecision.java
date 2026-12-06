@@ -1,5 +1,5 @@
 /*
- * Montengram — based on exteraGram
+ * Montegram — based on exteraGram
  * (https://github.com/exteraSquad/exteraGram) and AyuGram.
  * Licensed under the GNU GPL v. 3 or later.
  */
@@ -50,7 +50,7 @@ public final class UpdateDecision {
 
     /**
      * Picks the APK for this device. Assets are named
-     * "Montengram-&lt;flavor&gt;-&lt;abi&gt;-&lt;date&gt;.apk"; when any asset names the running
+     * "Montegram-&lt;flavor&gt;-&lt;abi&gt;-&lt;date&gt;.apk"; when any asset names the running
      * flavor ("lite"/"full"), only those are considered, so a lite install is never
      * offered the full build or the other way round. Within that set an asset naming
      * one of the device's ABIs wins, then a universal one, then any APK.

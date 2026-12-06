@@ -47,21 +47,21 @@ public class UpdateDecisionTest {
 
     @Test public void prefersRunningFlavor() {
         java.util.List<String> names = Arrays.asList(
-                "Montengram-full-arm64-v8a-20261206.apk",
-                "Montengram-lite-arm64-v8a-20261206.apk",
+                "Montegram-full-arm64-v8a-20261206.apk",
+                "Montegram-lite-arm64-v8a-20261206.apk",
                 "SHA256SUMS");
         String[] abis = {"arm64-v8a"};
         assertEquals(1, UpdateDecision.pickAsset(names, abis, "lite"));
         assertEquals(0, UpdateDecision.pickAsset(names, abis, "full"));
         // old unflavored names still work
-        assertEquals(0, UpdateDecision.pickAsset(Collections.singletonList("Montengram-arm64-v8a-1.apk"), abis, "lite"));
+        assertEquals(0, UpdateDecision.pickAsset(Collections.singletonList("Montegram-arm64-v8a-1.apk"), abis, "lite"));
     }
 
     @Test public void readsSha256Sums() {
         String h = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-        String sums = h + "  Montengram-lite-arm64-v8a-1.apk\n"
+        String sums = h + "  Montegram-lite-arm64-v8a-1.apk\n"
                 + h.toUpperCase().replace('0', '1') + " *other.apk\r\n";
-        assertEquals(h, UpdateDecision.expectedSha256(sums, "Montengram-lite-arm64-v8a-1.apk"));
+        assertEquals(h, UpdateDecision.expectedSha256(sums, "Montegram-lite-arm64-v8a-1.apk"));
         assertEquals(h.toUpperCase().replace('0', '1').toLowerCase(), UpdateDecision.expectedSha256(sums, "other.apk"));
         assertEquals(null, UpdateDecision.expectedSha256(sums, "missing.apk"));
         assertEquals(null, UpdateDecision.expectedSha256("garbage", "x.apk"));

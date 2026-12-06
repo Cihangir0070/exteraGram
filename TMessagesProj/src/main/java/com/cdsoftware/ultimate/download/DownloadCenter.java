@@ -1,5 +1,5 @@
 /*
- * Montengram — based on exteraGram (https://github.com/exteraSquad/exteraGram) and AyuGram.
+ * Montegram — based on exteraGram (https://github.com/exteraSquad/exteraGram) and AyuGram.
  * Licensed under the GNU GPL v. 3 or later.
  */
 
@@ -448,7 +448,7 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
         return "s_" + j.account + "_" + j.dialogId;
     }
 
-    /** Message ids of this chat that Montengram already saved to the device. */
+    /** Message ids of this chat that Montegram already saved to the device. */
     private Set<String> savedIds(Job j) {
         synchronized (savedLock) {
             return new HashSet<>(savedPrefs().getStringSet(savedKey(j), new HashSet<>()));

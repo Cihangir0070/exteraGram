@@ -10,7 +10,7 @@
 
 -->
 <resources>
-    <string name="Preferences">Montengram Ayarları</string>
+    <string name="Preferences">Montegram Ayarları</string>
     <!-- Main Menu -->
     <string name="Links">Bağlantılar</string>
     <string name="Crowdin">Çeviriye Katkıda Bulun</string>
@@ -37,7 +37,7 @@
     <string name="WeatherPill">Hava Durumu</string>
     <string name="WeatherSettingsInfo">Arama ekranında hava durumunun gösterileceği konumu nasıl belirleyeceğinizi seçin.</string>
     <string name="WeatherLocation">Konum Tespiti</string>
-    <string name="WeatherLocationPermissionNo">Güncel hava durumunu gösterebilmek için Montengram\'ın konumunuza erişmesi gerekiyor.</string>
+    <string name="WeatherLocationPermissionNo">Güncel hava durumunu gösterebilmek için Montegram\'ın konumunuza erişmesi gerekiyor.</string>
     <string name="WeatherLocationPermissionGrant">İzin Ver</string>
     <string name="WeatherLocationServicesEnable">Konumu Aç</string>
     <string name="WeatherPillTopInfo">Arama kapsülleri için hava durumu widget ayarları.</string>
@@ -431,7 +431,7 @@
     <string name="PauseOnMinimize">Arka Planda Duraklat</string>
     <string name="PauseOnMinimizeVoice">Ses Mesajı</string>
     <string name="PauseOnMinimizeRound">Görüntülü Mesaj</string>
-    <string name="PauseOnMinimizeInfo">Ekran kilitlendiğinde veya Montengram simge durumuna küçültüldüğünde oynatmayı otomatik duraklatır.</string>
+    <string name="PauseOnMinimizeInfo">Ekran kilitlendiğinde veya Montegram simge durumuna küçültüldüğünde oynatmayı otomatik duraklatır.</string>
     <string name="SwipeToPip">Kaydırarak PiP Moduna Geç</string>
     <string name="UnmuteWithVolumeButtons">Ses Tuşlarıyla Videonun Sesini Aç</string>
     <string name="UnmuteWithVolumeButtonsInfo">Ses tuşuna basıldığında cihazın sesini değiştirmek yerine videonun sesini açar.</string>
@@ -459,8 +459,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">Hesabı Sil</string>
     <string name="ResetSettings">Ayarları Sıfırla</string>
-    <string name="ResetPreferences">**Montengram** tercihleri sıfırlandı.</string>
-    <string name="ResetPreferencesInfo">**Tüm** Montengram tercihlerini varsayılan değerlerine döndürmek istediğinize emin misiniz?</string>
+    <string name="ResetPreferences">**Montegram** tercihleri sıfırlandı.</string>
+    <string name="ResetPreferencesInfo">**Tüm** Montegram tercihlerini varsayılan değerlerine döndürmek istediğinize emin misiniz?</string>
     <!-- Donates -->
     <string name="SupportDevelopment">Geliştirmeyi Destekle</string>
     <string name="SupportDevelopmentInfo">Projeye destek olarak yalnızca gelişimine katkı sağlamakla kalmaz, aynı zamanda profiliniz için özel bir rozet kazanırsınız.</string>
@@ -480,7 +480,7 @@
     <string name="BoostyInfo">**Boosty** üzerinden **exteraGram**\'a gönülden destek olanlar.</string>
     <string name="BoostyInfo2">Desteğiniz için teşekkür ederiz!</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">Eklenti kurulumu yalnızca **Montengram**\'ın **Full** sürümünde kullanılabilir.</string>
+    <string name="PluginsNotSupported">Eklenti kurulumu yalnızca **Montegram**\'ın **Full** sürümünde kullanılabilir.</string>
     <string name="Plugins">Eklentiler</string>
     <string name="PluginsEngine">Eklenti Motoru</string>
     <string name="EnablePluginsEngine">Eklenti Motorunu Aç</string>
@@ -596,7 +596,7 @@
     <string name="AreYouSureToLogin">Bu hesaba başka bir cihazdan giriş yapmak istediğinize emin misiniz?</string>
     <!-- AdBlock -->
     <string name="PageBlocked">Sayfa engellendi</string>
-    <string name="PageBlockedDescription">Montengram şu sayfanın açılmasını engelledi:\n**%1$s**</string>
+    <string name="PageBlockedDescription">Montegram şu sayfanın açılmasını engelledi:\n**%1$s**</string>
     <string name="PageBlockedGoBack">Geri dön</string>
     <string name="BlockAds">Reklamları Engelle</string>
     <string name="BlockedRequests_one">%1$d istek engellendi</string>

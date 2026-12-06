@@ -1,5 +1,5 @@
 /*
- * Montengram — based on exteraGram (https://github.com/exteraSquad/exteraGram) and AyuGram.
+ * Montegram — based on exteraGram (https://github.com/exteraSquad/exteraGram) and AyuGram.
  * Licensed under the GNU GPL v. 3 or later.
  */
 

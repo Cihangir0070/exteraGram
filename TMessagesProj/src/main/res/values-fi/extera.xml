@@ -10,9 +10,9 @@
 
 -->
 <resources>
-    <string name="Preferences">Montengram Asetukset</string>
+    <string name="Preferences">Montegram Asetukset</string>
     <!-- Main Menu -->
-    <string name="Links">Montengram-asetukset</string>
+    <string name="Links">Montegram-asetukset</string>
     <string name="Crowdin">Käännä</string>
     <string name="Website">Verkkosivusto</string>
     <string name="Categories">Kategoriat</string>
@@ -37,7 +37,7 @@
     <string name="WeatherPill">Sää</string>
     <string name="WeatherSettingsInfo">Valitse, miten haun säänäytön sijainti määritetään.</string>
     <string name="WeatherLocation">Sijainnin tunnistus</string>
-    <string name="WeatherLocationPermissionNo">Montengram tarvitsee sijaintitietosi näyttääkseen nykyisen sään.</string>
+    <string name="WeatherLocationPermissionNo">Montegram tarvitsee sijaintitietosi näyttääkseen nykyisen sään.</string>
     <string name="WeatherLocationPermissionGrant">Myönnä lupa</string>
     <string name="WeatherLocationServicesEnable">Ota sijainti käyttöön</string>
     <string name="WeatherPillTopInfo">Sää-widgetin asetukset tunnistepinoa varten.</string>
@@ -357,7 +357,7 @@
     <string name="PauseOnMinimize">Automaattinen keskeytys</string>
     <string name="PauseOnMinimizeVoice">Ääni</string>
     <string name="PauseOnMinimizeRound">Pyöreä</string>
-    <string name="PauseOnMinimizeInfo">Keskeyttää median toiston, kun laite lukitaan tai Montengram pienennetään.</string>
+    <string name="PauseOnMinimizeInfo">Keskeyttää median toiston, kun laite lukitaan tai Montegram pienennetään.</string>
     <string name="SwipeToPip">Pyyhkäise PiP-tilaan</string>
     <string name="UnmuteWithVolumeButtons">Poista videoista äänenvaiennus äänenvoimakkuuspainikkeilla</string>
     <string name="UnmuteWithVolumeButtonsInfo">Äänenvoimakkuuspainikkeen painaminen poistaa videon äänenvaiennus tilan, eikä muuta järjestelmän äänenvoimakkuutta.</string>
@@ -385,8 +385,8 @@
     <!-- Settings Management -->
     <string name="DeleteAccount">Poista tili</string>
     <string name="ResetSettings">Nollaa asetukset</string>
-    <string name="ResetPreferences">**Montengram**-asetukset on nollattu.</string>
-    <string name="ResetPreferencesInfo">Oletko varma, että haluat nollata **kaikki** Montengram-asetukset oletusarvoihinsa?</string>
+    <string name="ResetPreferences">**Montegram**-asetukset on nollattu.</string>
+    <string name="ResetPreferencesInfo">Oletko varma, että haluat nollata **kaikki** Montegram-asetukset oletusarvoihinsa?</string>
     <!-- Donates -->
     <string name="SupportDevelopment">Tue kehitystä</string>
     <string name="SupportDevelopmentInfo">Tukemalla projektia et vain edistä sen kehitystä, vaan saat myös ainutlaatuisen merkin.</string>
@@ -406,7 +406,7 @@
     <string name="BoostyInfo">Tue aktiivisesti **exteraGramia** **Boosty**-alustalla.</string>
     <string name="BoostyInfo2">Kiitos tuestasi!</string>
     <!-- Plugins -->
-    <string name="PluginsNotSupported">Laajennusten asennus on mahdollista vain **Full**-versiossa **Montengram**.</string>
+    <string name="PluginsNotSupported">Laajennusten asennus on mahdollista vain **Full**-versiossa **Montegram**.</string>
     <string name="Plugins">Laajennukset</string>
     <string name="PluginsEngine">Laajennusmoottori</string>
     <string name="EnablePluginsEngine">Ota laajennusmoottori käyttöön</string>
@@ -499,7 +499,7 @@
     <string name="AreYouSureToLogin">Oletko varma, että haluat kirjautua tälle tilille toisella laitteella?</string>
     <!-- AdBlock -->
     <string name="PageBlocked">Sivu estetty</string>
-    <string name="PageBlockedDescription">Montengram esti seuraavan sivun latauksen:\n**%1$s**</string>
+    <string name="PageBlockedDescription">Montegram esti seuraavan sivun latauksen:\n**%1$s**</string>
     <string name="PageBlockedGoBack">Palaa takaisin</string>
     <!-- Other -->
     <string name="SetAsBadge">Aseta merkiksi</string>
