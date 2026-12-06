@@ -5,8 +5,13 @@
 
 package com.cdsoftware.ultimate.download;
 
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+
+import com.cdsoftware.ultimate.config.UltimateConfig;
 
 import com.cdsoftware.ultimate.download.DownloadPlan.Kind;
 import com.cdsoftware.ultimate.transfer.TransferPlan;
@@ -29,14 +34,23 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -45,6 +59,12 @@ import java.util.concurrent.atomic.AtomicReference;
  * the gallery, Downloads or Music. Media in chats with "restrict saving
  * content" is never downloaded. Runs as a job with pause / resume, kept alive
  * by {@link TransferService}.
+ * <p>
+ * Settings honoured (UltimateConfig): downloadMaxParallel (files in flight per job),
+ * downloadAutoRetry (attempts per file, exponential backoff), downloadSkipDuplicates
+ * (persistent per-chat record of saved message ids, so restarting a job or
+ * "download new media" never saves the same file twice) and downloadTreeUri
+ * (user-chosen folder via the Storage Access Framework instead of Gallery/Downloads).
  */
 public final class DownloadCenter implements NotificationCenter.NotificationCenterDelegate {
 
@@ -61,7 +81,9 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
         public int failed;
         public volatile Status status = Status.PAUSED;
         public String error;
-        public String current;
+        public volatile String current;
+        /** Set when the job is deleted; in-flight files are then not saved. */
+        volatile boolean removed;
 
         JSONObject toJson() throws Exception {
             JSONObject o = new JSONObject();
@@ -123,11 +145,21 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
     private static final String PREFS = "ultimate_downloads";
     private static final int PAGE = 50;
     private static final long FILE_TIMEOUT_MIN = 30;
+    /** Longer flood waits stop the job with a message instead of sleeping for hours. */
+    private static final int MAX_FLOOD_SLEEP_SEC = 15 * 60;
+    private static final String SAVED_PREFS = "ultimate_downloads_saved";
 
     private static DownloadCenter instance;
     private final List<Job> jobs = new ArrayList<>();
-    private final Map<String, CountDownLatch> waiting = new ConcurrentHashMap<>();
-    private final Map<String, Boolean> results = new ConcurrentHashMap<>();
+    /** One waiter per FileLoader attach name; messages sharing a file share the wait. */
+    private final Map<String, Waiter> waiting = new ConcurrentHashMap<>();
+    private final Object savedLock = new Object();
+
+    private static final class Waiter {
+        final CountDownLatch latch = new CountDownLatch(1);
+        volatile boolean ok;
+        final AtomicInteger users = new AtomicInteger();
+    }
     private final boolean[] observing = new boolean[16];
 
     public static synchronized DownloadCenter get() {
@@ -158,6 +190,7 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
     }
 
     public synchronized void remove(Job j) {
+        j.removed = true;
         j.status = Status.PAUSED;
         jobs.remove(j);
         save();
@@ -173,6 +206,9 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
     /** Settings changed: forget progress so the new filters apply from the newest message. */
     public synchronized void resetProgress(Job j) {
         j.cursors.clear();
+        j.saved = 0;
+        j.failed = 0;
+        j.error = null;
         if (j.status != Status.RUNNING) j.status = Status.PAUSED;
         save();
         changed();
@@ -217,6 +253,10 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
                     req.limit = PAGE;
                     Result r = call(j.account, req);
                     if (r.floodWait > 0) {
+                        if (r.floodWait > MAX_FLOOD_SLEEP_SEC) {
+                            fail(j, "Telegram " + (r.floodWait / 60) + " dakika beklemeni istiyor. Sonra devam et.");
+                            return;
+                        }
                         sleep(r.floodWait * 1000L);
                         continue;
                     }
@@ -235,18 +275,17 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
                         break;
                     }
                     int pageMin = 0;
+                    List<TLRPC.Message> todo = new ArrayList<>();
+                    boolean skipDup = UltimateConfig.getDownloadSkipDuplicates();
+                    Set<String> done = skipDup ? savedIds(j) : null;
                     for (TLRPC.Message m : res.messages) {
-                        if (j.status != Status.RUNNING) return;
                         pageMin = pageMin == 0 ? m.id : Math.min(pageMin, m.id);
                         if (m.noforwards) continue; // protected content stays protected
-                        boolean ok = downloadAndSave(j, kind, m);
-                        synchronized (this) {
-                            if (ok) j.saved++;
-                            else j.failed++;
-                            save();
-                        }
-                        changed();
+                        if (done != null && done.contains(Integer.toString(m.id))) continue;
+                        todo.add(m);
                     }
+                    if (!processPage(j, kind, todo)) return; // paused or removed: keep the cursor
+                    if (j.status != Status.RUNNING) return;
                     synchronized (this) {
                         j.cursors.put(kind, DownloadPlan.advance(cursor, pageMin));
                         save();
@@ -276,36 +315,41 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
         changed();
         if (file == null || !file.exists() || file.length() == 0) {
             if (attachName == null || attachName.isEmpty()) return false;
-            CountDownLatch latch = new CountDownLatch(1);
-            waiting.put(attachName, latch);
-            results.remove(attachName);
-            if (doc != null) {
-                loader.loadFile(doc, mo, FileLoader.PRIORITY_NORMAL, 0);
-            } else if (m.media != null && m.media.photo != null) {
-                TLRPC.PhotoSize size = FileLoader.getClosestPhotoSizeWithSize(m.media.photo.sizes, AndroidUtilities.getPhotoSize());
-                if (size == null) {
-                    waiting.remove(attachName);
-                    return false;
-                }
-                loader.loadFile(ImageLocation.getForPhoto(size, m.media.photo), mo, "jpg", FileLoader.PRIORITY_NORMAL, 0);
-            } else {
-                waiting.remove(attachName);
-                return false;
-            }
-            boolean finished;
+            Waiter w = waiting.computeIfAbsent(attachName, k -> new Waiter());
+            boolean first = w.users.getAndIncrement() == 0;
             try {
-                finished = latch.await(FILE_TIMEOUT_MIN, TimeUnit.MINUTES);
-            } catch (InterruptedException e) {
-                finished = false;
+                if (first) {
+                    if (doc != null) {
+                        loader.loadFile(doc, mo, FileLoader.PRIORITY_NORMAL, 0);
+                    } else if (m.media != null && m.media.photo != null) {
+                        TLRPC.PhotoSize size = FileLoader.getClosestPhotoSizeWithSize(m.media.photo.sizes, AndroidUtilities.getPhotoSize());
+                        if (size == null) return false;
+                        loader.loadFile(ImageLocation.getForPhoto(size, m.media.photo), mo, "jpg", FileLoader.PRIORITY_NORMAL, 0);
+                    } else {
+                        return false;
+                    }
+                }
+                boolean finished;
+                try {
+                    finished = w.latch.await(FILE_TIMEOUT_MIN, TimeUnit.MINUTES);
+                } catch (InterruptedException e) {
+                    finished = false;
+                }
+                if (!finished || !w.ok) return false;
+            } finally {
+                if (w.users.decrementAndGet() == 0) waiting.remove(attachName, w);
             }
-            waiting.remove(attachName);
-            if (!finished || !Boolean.TRUE.equals(results.remove(attachName))) return false;
             file = loader.getPathToMessage(m);
             if (file == null || !file.exists()) return false;
         }
+        if (j.removed || j.status != Status.RUNNING) return false;
         String ext = kind == Kind.PHOTO ? "jpg" : kind == Kind.VIDEO ? "mp4" : "";
         String name = DownloadPlan.safeName(doc != null ? FileLoader.getDocumentFileName(doc) : null, "montengram_" + m.id, ext);
         String mime = doc != null && doc.mime_type != null ? doc.mime_type : (kind == Kind.PHOTO ? "image/jpeg" : "");
+        String treeUri = UltimateConfig.getDownloadTreeUri();
+        if (treeUri != null && !treeUri.isEmpty()) {
+            return saveToTree(file, Uri.parse(treeUri), name, mime.isEmpty() ? "application/octet-stream" : mime);
+        }
         CountDownLatch saved = new CountDownLatch(1);
         AtomicReference<Boolean> ok = new AtomicReference<>(false);
         final File source = file;
@@ -319,6 +363,117 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
         } catch (InterruptedException ignore) {
         }
         return Boolean.TRUE.equals(ok.get());
+    }
+
+    /**
+     * Downloads one page of messages with up to downloadMaxParallel files in flight.
+     *
+     * @return false if the job was paused or removed before the page finished
+     *         (the cursor is then not advanced, and already saved files are
+     *         skipped next time through the saved-id record)
+     */
+    private boolean processPage(Job j, Kind kind, List<TLRPC.Message> todo) {
+        if (todo.isEmpty()) return j.status == Status.RUNNING;
+        int parallel = Math.max(1, Math.min(6, UltimateConfig.getDownloadMaxParallel()));
+        ExecutorService pool = Executors.newFixedThreadPool(Math.min(parallel, todo.size()), r -> {
+            Thread t = new Thread(r, "UltimateDownloadsWorker");
+            t.setPriority(Thread.MIN_PRIORITY);
+            return t;
+        });
+        try {
+            List<Future<?>> futures = new ArrayList<>();
+            for (TLRPC.Message m : todo) {
+                futures.add(pool.submit(() -> {
+                    if (j.removed || j.status != Status.RUNNING) return;
+                    boolean ok = downloadWithRetry(j, kind, m);
+                    if (j.removed) return;
+                    if (ok) markSaved(j, m.id);
+                    synchronized (DownloadCenter.this) {
+                        if (ok) j.saved++;
+                        else if (j.status == Status.RUNNING) j.failed++;
+                        save();
+                    }
+                    changed();
+                }));
+            }
+            for (Future<?> f : futures) {
+                try {
+                    f.get();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        return !j.removed && j.status == Status.RUNNING;
+    }
+
+    private boolean downloadWithRetry(Job j, Kind kind, TLRPC.Message m) {
+        int attempts = 1 + Math.max(0, Math.min(5, UltimateConfig.getDownloadAutoRetry()));
+        long backoff = 2000;
+        for (int i = 0; i < attempts; i++) {
+            if (j.removed || j.status != Status.RUNNING) return false;
+            if (downloadAndSave(j, kind, m)) return true;
+            if (i + 1 < attempts) {
+                sleep(backoff);
+                backoff = Math.min(backoff * 2, 60_000);
+            }
+        }
+        return false;
+    }
+
+    /** Copies a downloaded file into the user-chosen SAF folder. */
+    private static boolean saveToTree(File source, Uri tree, String name, String mime) {
+        ContentResolver cr = ApplicationLoader.applicationContext.getContentResolver();
+        try {
+            Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+            Uri target = DocumentsContract.createDocument(cr, parent, mime, name);
+            if (target == null) return false;
+            try (InputStream in = new FileInputStream(source); OutputStream out = cr.openOutputStream(target)) {
+                if (out == null) return false;
+                byte[] buf = new byte[64 * 1024];
+                int r;
+                while ((r = in.read(buf)) >= 0) out.write(buf, 0, r);
+            }
+            return true;
+        } catch (Throwable e) {
+            // folder removed or permission revoked
+            FileLog.e(e);
+            return false;
+        }
+    }
+
+    private static String savedKey(Job j) {
+        return "s_" + j.account + "_" + j.dialogId;
+    }
+
+    /** Message ids of this chat that Montengram already saved to the device. */
+    private Set<String> savedIds(Job j) {
+        synchronized (savedLock) {
+            return new HashSet<>(savedPrefs().getStringSet(savedKey(j), new HashSet<>()));
+        }
+    }
+
+    private void markSaved(Job j, int messageId) {
+        synchronized (savedLock) {
+            SharedPreferences p = savedPrefs();
+            Set<String> set = new HashSet<>(p.getStringSet(savedKey(j), new HashSet<>()));
+            if (set.add(Integer.toString(messageId))) {
+                p.edit().putStringSet(savedKey(j), set).apply();
+            }
+        }
+    }
+
+    /** Forgets which files of a chat were saved (the "download again" action). */
+    public void forgetSaved(Job j) {
+        synchronized (savedLock) {
+            savedPrefs().edit().remove(savedKey(j)).apply();
+        }
+    }
+
+    private static SharedPreferences savedPrefs() {
+        return ApplicationLoader.applicationContext.getSharedPreferences(SAVED_PREFS, Context.MODE_PRIVATE);
     }
 
     private static TLRPC.MessagesFilter filterFor(Kind kind) {
@@ -343,11 +498,10 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
         if (args == null || args.length == 0 || !(args[0] instanceof String)) return;
-        String name = (String) args[0];
-        CountDownLatch latch = waiting.get(name);
-        if (latch == null) return;
-        results.put(name, id == NotificationCenter.fileLoaded);
-        latch.countDown();
+        Waiter w = waiting.get((String) args[0]);
+        if (w == null) return;
+        w.ok = id == NotificationCenter.fileLoaded;
+        w.latch.countDown();
     }
 
     private static final class Result {
