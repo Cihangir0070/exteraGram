@@ -50,7 +50,13 @@ public final class BlockWatch {
 
     private static final String PREFS = "ult_blockwatch";
     private static final long AUTO_INTERVAL = 12L * 60 * 60 * 1000;
-    private static final int MAX_USERS = 1500;
+    /** After a failed scan (network, flood wait) try again this soon instead of in 12 h. */
+    private static final long RETRY_INTERVAL = 30L * 60 * 1000;
+    /** While the app stays open, check every hour whether an account is due. */
+    private static final long TICK = 60L * 60 * 1000;
+    private static final int MAX_USERS = 5000;
+    private static final long REQUEST_GAP_MS = 1200;
+    private static volatile boolean ticking;
 
     private static volatile boolean scanning;
 
@@ -73,20 +79,33 @@ public final class BlockWatch {
         return user == null || user.self || user.bot || user.support || UserObject.isDeleted(user) || UserObject.isService(user.id);
     }
 
-    /** Called shortly after start: scans in the background when enabled and not done in the last 12 hours. */
+    /**
+     * Called shortly after start. Scans every logged-in account that is due
+     * (12 h after its last successful scan, 30 min after a failed one) and keeps
+     * checking hourly while the app is running.
+     */
     public static void autoScanLater() {
-        AndroidUtilities.runOnUIThread(() -> {
-            try {
-                if (!UltimateConfig.getBlockWatch()) return;
-                int account = UserConfig.selectedAccount;
-                if (!UserConfig.getInstance(account).isClientActivated()) return;
-                long last = prefs().getLong("last_" + account, 0);
-                if (System.currentTimeMillis() - last < AUTO_INTERVAL) return;
-                scan(account);
-            } catch (Throwable e) {
-                FileLog.e(e);
+        if (ticking) return;
+        ticking = true;
+        AndroidUtilities.runOnUIThread(BlockWatch::tick, 90_000);
+    }
+
+    private static void tick() {
+        try {
+            if (UltimateConfig.getBlockWatch() && !scanning) {
+                long now = System.currentTimeMillis();
+                for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                    if (!UserConfig.getInstance(account).isClientActivated()) continue;
+                    if (now < prefs().getLong("next_" + account, 0)) continue;
+                    if (now - prefs().getLong("last_" + account, 0) < AUTO_INTERVAL) continue;
+                    scan(account); // one account at a time; the next tick takes the next one
+                    break;
+                }
             }
-        }, 90_000);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        AndroidUtilities.runOnUIThread(BlockWatch::tick, scanning ? 5 * 60_000 : TICK);
     }
 
     /** Refreshes users from the server and updates the flags. Must be called on the UI thread. */
@@ -119,7 +138,7 @@ public final class BlockWatch {
 
     private static void fetch(int account, ArrayList<TLRPC.InputUser> inputs, int from) {
         if (from >= inputs.size()) {
-            finish(account);
+            finish(account, true, 0);
             return;
         }
         TLRPC.TL_users_getUsers req = new TLRPC.TL_users_getUsers();
@@ -130,10 +149,12 @@ public final class BlockWatch {
                 for (Object o : ((Vector<?>) response).objects) if (o instanceof TLRPC.User) users.add((TLRPC.User) o);
                 MessagesController.getInstance(account).putUsers(users, false);
                 record(account, users);
-                fetch(account, inputs, from + 100);
+                AndroidUtilities.runOnUIThread(() -> fetch(account, inputs, from + 100), REQUEST_GAP_MS);
             } else {
-                // flood wait or network error: keep what we have, try again on the next scan
-                finish(account);
+                // flood wait or network error: keep what we have and retry soon,
+                // without counting this as a completed scan
+                int wait = error != null ? com.cdsoftware.ultimate.transfer.TransferPlan.floodWaitSeconds(error.text) : 0;
+                finish(account, false, wait);
             }
         }));
     }
@@ -162,8 +183,15 @@ public final class BlockWatch {
         ed.apply();
     }
 
-    private static void finish(int account) {
-        prefs().edit().putLong("last_" + account, System.currentTimeMillis()).apply();
+    private static void finish(int account, boolean success, int floodWaitSeconds) {
+        long now = System.currentTimeMillis();
+        SharedPreferences.Editor ed = prefs().edit();
+        if (success) {
+            ed.putLong("last_" + account, now).remove("next_" + account);
+        } else {
+            ed.putLong("next_" + account, now + Math.max(RETRY_INTERVAL, floodWaitSeconds * 1000L));
+        }
+        ed.apply();
         scanning = false;
         notifyChanged();
     }
