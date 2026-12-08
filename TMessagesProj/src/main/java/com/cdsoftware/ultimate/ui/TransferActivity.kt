@@ -30,6 +30,9 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
 
     override fun getTitle(): String = "Kanal Aktarma"
 
+    /** Sources picked so far for the transfer being set up: dialog id → source topic (0 = all). */
+    private val pendingSources = LinkedHashMap<Long, Int>()
+
     override fun onFragmentCreate(): Boolean {
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.ultimateTransferChanged)
         return super.onFragmentCreate()
@@ -50,7 +53,8 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
             UItem.asShadow(
                 "Aktarmaya açık bir kanaldaki mesajları en eskiden başlayarak seçtiğin kanala veya konuya iletir. " +
                     "Kaynak ve hedefi listeden ya da bağlantıyla (t.me/kanal, t.me/+davet, t.me/kanal/konu) seçebilirsin; " +
-                    "konulu gruplarda konuları hedefte aynen oluşturarak klonlayabilirsin. İçerik kaydetmesi kısıtlı kanallar aktarılamaz."
+                    "konulu gruplarda konuları hedefte aynen oluşturarak klonlayabilirsin. Birden fazla kaynak seçersen hepsi aynı anda " +
+                    "aynı hedefe aktarılır. İçerik kaydetmesi kısıtlı kanallar aktarılamaz."
             )
         )
         val jobs = ChannelTransferEngine.get().jobs()
@@ -73,6 +77,7 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
         if (item.id == ID_NEW) {
+            pendingSources.clear()
             chooseHow("Kaynak", { pickSource() }) { sourceByLink() }
             return
         }
@@ -101,10 +106,23 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
                 return@setDelegate true
             }
             fragment.finishFragment()
-            chooseTarget(source, 0)
+            addSource(source, 0)
             true
         }
         presentFragment(picker)
+    }
+
+    /** Adds a source and asks whether to add another one or go on to the target. */
+    private fun addSource(source: Long, sourceTopic: Int) {
+        pendingSources[source] = sourceTopic
+        val names = pendingSources.keys.joinToString("\n") { "• " + title(currentAccount, it) }
+        AlertDialog.Builder(parentActivity)
+            .setTitle("Kaynaklar (${pendingSources.size})")
+            .setMessage("$names\n\nBaşka kaynak eklersen hepsi aynı anda aynı hedefe aktarılır.")
+            .setPositiveButton("Hedefi seç") { _, _ -> chooseTarget() }
+            .setNeutralButton("Kaynak ekle") { _, _ -> chooseHow("Kaynak", { pickSource() }) { sourceByLink() } }
+            .setNegativeButton("Vazgeç") { _, _ -> pendingSources.clear() }
+            .show()
     }
 
     /** "From the chat list" or "by link". */
@@ -117,8 +135,9 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
             .show()
     }
 
-    private fun chooseTarget(source: Long, sourceTopic: Int) {
-        chooseHow("Hedef", { pickTarget(source, sourceTopic) }) { targetByLink(source, sourceTopic) }
+    private fun chooseTarget() {
+        if (pendingSources.isEmpty()) return
+        chooseHow("Hedef", { pickTarget() }) { targetByLink() }
     }
 
     private fun sourceByLink() {
@@ -134,12 +153,12 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
                     showError("Bu kanalda içerik kaydetme kısıtlı. Kanal sahibi aktarmaya izin vermediği için bu kanal kaynak olarak seçilemez.")
                     return@resolve
                 }
-                chooseTarget(target.dialogId, target.topicId)
+                addSource(target.dialogId, target.topicId)
             }
         }
     }
 
-    private fun targetByLink(source: Long, sourceTopic: Int) {
+    private fun targetByLink() {
         TransferLinks.askText(this, "Hedef bağlantısı", "t.me/kanal veya t.me/grup/konuNo") { text ->
             if (text.isEmpty()) return@askText
             TransferLinks.resolve(currentAccount, text) { target, error ->
@@ -147,15 +166,25 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
                     showError(error ?: "Bağlantı çözülemedi.")
                     return@resolve
                 }
-                createJob(source, sourceTopic, target.dialogId, target.topicId.toLong())
+                createJobs(target.dialogId, target.topicId.toLong())
             }
         }
     }
 
-    private fun createJob(source: Long, sourceTopic: Int, target: Long, targetTopic: Long) {
-        val job = ChannelTransferEngine.get().create(currentAccount, source, sourceTopic, target, targetTopic)
+    /** One job per picked source, all into the same target; several sources form one group. */
+    private fun createJobs(target: Long, targetTopic: Long) {
+        val engine = ChannelTransferEngine.get()
+        val created = pendingSources.filterKeys { it != target }.map { (source, sourceTopic) ->
+            engine.create(currentAccount, source, sourceTopic, target, targetTopic)
+        }
+        pendingSources.clear()
+        if (created.isEmpty()) {
+            showError("Kaynak ile hedef aynı olamaz.")
+            return
+        }
+        if (created.size > 1) engine.setBatch(created)
         if (fragmentView != null) listView.adapter.update(true)
-        presentFragment(TransferJobActivity(job.id))
+        presentFragment(TransferJobActivity(created.last().id))
     }
 
     private fun showError(message: String) {
@@ -167,7 +196,7 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
             .show()
     }
 
-    private fun pickTarget(source: Long, sourceTopic: Int) {
+    private fun pickTarget() {
         val args = Bundle().apply {
             putBoolean("onlySelect", true)
             putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD)
@@ -176,7 +205,7 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
         picker.setDelegate { fragment, dids, _, _, _, _, _, _ ->
             val key = dids.firstOrNull() ?: return@setDelegate true
             fragment.finishFragment()
-            createJob(source, sourceTopic, key.dialogId, key.topicId)
+            createJobs(key.dialogId, key.topicId)
             true
         }
         presentFragment(picker)

@@ -71,6 +71,8 @@ public final class ChannelTransferEngine {
         public boolean cloneTopics;
         /** Do not send a file whose name was already sent to this target. */
         public boolean skipSameName;
+        /** Jobs created together from several sources share this id (empty = alone). */
+        public String batch = "";
         /** Forum clone state: source topic id → target topic id (0 = General). */
         public final Map<Integer, Integer> topicMap = new TreeMap<>();
         /** Forum clone state: source topic id → last processed message id. */
@@ -91,6 +93,7 @@ public final class ChannelTransferEngine {
             for (Kind k : filter.kinds) kinds.put(k.name());
             o.put("kinds", kinds);
             o.put("sourceTopic", sourceTopicId).put("cloneTopics", cloneTopics).put("skipSameName", skipSameName);
+            o.put("batch", batch == null ? "" : batch);
             o.put("keywords", new JSONArray(filter.keywords));
             o.put("extensions", new JSONArray(new ArrayList<>(filter.extensions)));
             JSONObject map = new JSONObject();
@@ -143,6 +146,7 @@ public final class ChannelTransferEngine {
             j.sourceTopicId = o.optInt("sourceTopic");
             j.cloneTopics = o.optBoolean("cloneTopics");
             j.skipSameName = o.optBoolean("skipSameName");
+            j.batch = o.optString("batch", "");
             JSONArray kw = o.optJSONArray("keywords");
             if (kw != null) for (int i = 0; i < kw.length(); i++) j.filter.keywords.add(kw.optString(i));
             JSONArray ext = o.optJSONArray("extensions");
@@ -210,6 +214,27 @@ public final class ChannelTransferEngine {
         jobs.add(0, j);
         save();
         return j;
+    }
+
+    /** The job and every job created together with it (multi-source transfer). */
+    public synchronized List<Job> group(Job j) {
+        List<Job> out = new ArrayList<>();
+        if (j.batch == null || j.batch.isEmpty()) {
+            out.add(j);
+            return out;
+        }
+        for (Job other : jobs) {
+            if (j.batch.equals(other.batch)) out.add(other);
+        }
+        if (!out.contains(j)) out.add(j);
+        return out;
+    }
+
+    /** Marks jobs as one multi-source group. */
+    public synchronized void setBatch(List<Job> group) {
+        String id = Long.toHexString(Utilities.random.nextLong());
+        for (Job j : group) j.batch = id;
+        save();
     }
 
     public synchronized void remove(Job j) {

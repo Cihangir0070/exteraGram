@@ -60,6 +60,12 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
     private val engine get() = ChannelTransferEngine.get()
     private val job get() = engine.jobs().firstOrNull { it.id == jobId }
 
+    /** This job and the others started together with it from several sources. */
+    private val group: List<ChannelTransferEngine.Job> get() = job?.let { engine.group(it) } ?: emptyList()
+
+    /** Applies a setting to every job of the group. */
+    private inline fun each(block: (ChannelTransferEngine.Job) -> Unit) = group.forEach(block)
+
     override fun getTitle(): String = "Aktarma"
 
     override fun onFragmentCreate(): Boolean {
@@ -78,12 +84,23 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         val j = job ?: return
-        val running = j.status == Status.RUNNING
-        items.add(uButton(ID_STATUS, statusText(j), R.drawable.msg_info, searchable = false))
+        val g = group
+        val running = g.any { it.status == Status.RUNNING }
+        if (g.size > 1) {
+            items.add(UItem.asHeader("Çok kaynaklı aktarma · ${g.size} kaynak"))
+            g.forEach { member ->
+                items.add(uButton(ID_STATUS, sourceTitle(member), R.drawable.msg_forward, subtext = statusText(member), searchable = false))
+            }
+            items.add(UItem.asShadow("Hepsi aynı hedefe aynı anda aktarılır. Başlat/Duraklat, tür, filtre ve seçenekler gruptaki bütün kaynaklara birlikte uygulanır; kaynak konu ve forum klonlama her kaynak için ayrıdır."))
+        } else {
+            items.add(uButton(ID_STATUS, statusText(j), R.drawable.msg_info, searchable = false))
+        }
         items.add(
             uButton(
                 ID_START,
-                if (running) "Duraklat" else if (j.status == Status.DONE) "Yeni mesajları aktar" else "Başlat",
+                if (running) (if (g.size > 1) "Hepsini duraklat" else "Duraklat")
+                else if (g.all { it.status == Status.DONE }) "Yeni mesajları aktar"
+                else if (g.size > 1) "Hepsini başlat" else "Başlat",
                 if (running) R.drawable.msg_round_pause_m else R.drawable.msg_round_play_m,
                 accent = !running, searchable = false,
             )
@@ -141,12 +158,12 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
         val j = job ?: return
-        val editable = j.status != Status.RUNNING
+        val editable = group.none { it.status == Status.RUNNING }
         when {
-            item.id == ID_START -> if (j.status == Status.RUNNING) engine.pause(j) else engine.start(j)
-            item.id == ID_DROP_AUTHOR && editable -> toggleBooleanSettingAndRefresh(item) { j.dropAuthor = it; engine.pause(j) }
-            item.id == ID_SILENT && editable -> toggleBooleanSettingAndRefresh(item) { j.silent = it; engine.pause(j) }
-            item.id == ID_SKIP_NAME && editable -> toggleBooleanSettingAndRefresh(item) { j.skipSameName = it; engine.pause(j) }
+            item.id == ID_START -> if (!editable) each { engine.pause(it) } else each { engine.start(it) }
+            item.id == ID_DROP_AUTHOR && editable -> toggleBooleanSettingAndRefresh(item) { v -> each { it.dropAuthor = v; engine.pause(it) } }
+            item.id == ID_SILENT && editable -> toggleBooleanSettingAndRefresh(item) { v -> each { it.silent = v; engine.pause(it) } }
+            item.id == ID_SKIP_NAME && editable -> toggleBooleanSettingAndRefresh(item) { v -> each { it.skipSameName = v; engine.pause(it) } }
             item.id == ID_CLONE && editable -> {
                 toggleBooleanSettingAndRefresh(item) { j.cloneTopics = it; if (it) j.sourceTopicId = 0; engine.pause(j) }
                 listView.adapter.update(true)
@@ -159,12 +176,12 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
             }
             item.id == ID_KEYWORDS && editable -> TransferLinks.askText(this, "Anahtar kelimeler", "virgülle ayır: roman, tarih, 2024",
                 j.filter.keywords.joinToString(", ")) { text ->
-                j.filter.keywords = TransferPlan.Filter.parseKeywords(text)
+                each { it.filter.keywords = TransferPlan.Filter.parseKeywords(text) }
                 save(j)
             }
             item.id == ID_EXTENSIONS && editable -> TransferLinks.askText(this, "Dosya uzantıları", "virgülle ayır: pdf, epub, zip, rar",
                 j.filter.extensions.sorted().joinToString(", ")) { text ->
-                j.filter.extensions = TransferPlan.Filter.parseExtensions(text)
+                each { it.filter.extensions = TransferPlan.Filter.parseExtensions(text) }
                 save(j)
             }
             item.id == ID_RESET && editable -> confirm("Baştan başlatılsın mı?", "Kaynaktaki en eski mesajdan itibaren tekrar aktarılır; daha önce gönderilenler ikinci kez gönderilebilir.") {
@@ -181,34 +198,42 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
             item.id >= ID_KIND_BASE && editable -> {
                 val kind = Kind.entries.getOrNull(item.id - ID_KIND_BASE) ?: return
                 toggleBooleanSettingAndRefresh(item) { on ->
-                    if (on) j.filter.kinds.add(kind) else j.filter.kinds.remove(kind)
-                    engine.pause(j)
+                    each { if (on) it.filter.kinds.add(kind) else it.filter.kinds.remove(kind); engine.pause(it) }
                 }
             }
             item.id == ID_MIN_SIZE && editable -> choose("En küçük dosya", SIZE_CHOICES.map { sizeText(it, "Sınır yok") }) {
-                j.filter.minSize = SIZE_CHOICES[it]; save(j)
+                val v = SIZE_CHOICES[it]; each { m -> m.filter.minSize = v }; save(j)
             }
             item.id == ID_MAX_SIZE && editable -> choose("En büyük dosya", SIZE_CHOICES.map { sizeText(it, "Sınır yok") }) {
-                j.filter.maxSize = SIZE_CHOICES[it]; save(j)
+                val v = SIZE_CHOICES[it]; each { m -> m.filter.maxSize = v }; save(j)
             }
             item.id == ID_MIN_DURATION && editable -> choose("En kısa süre", DURATION_CHOICES.map { durationText(it) }) {
-                j.filter.minDuration = DURATION_CHOICES[it]; save(j)
+                val v = DURATION_CHOICES[it]; each { m -> m.filter.minDuration = v }; save(j)
             }
             item.id == ID_MAX_DURATION && editable -> choose("En uzun süre", DURATION_CHOICES.map { durationText(it) }) {
-                j.filter.maxDuration = DURATION_CHOICES[it]; save(j)
+                val v = DURATION_CHOICES[it]; each { m -> m.filter.maxDuration = v }; save(j)
             }
             item.id == ID_DATE && editable -> choose("Tarih", DATE_CHOICES.map { if (it == 0) "Hepsi" else "Son $it gün" }) {
                 val days = DATE_CHOICES[it]
-                j.filter.fromDate = if (days == 0) 0 else (System.currentTimeMillis() / 1000 - days * 86400L).toInt()
+                val from = if (days == 0) 0 else (System.currentTimeMillis() / 1000 - days * 86400L).toInt()
+                each { m -> m.filter.fromDate = from }
                 save(j)
             }
             !editable -> showRunningHint()
         }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     private fun save(j: ChannelTransferEngine.Job) {
-        engine.pause(j)
+        each { engine.pause(it) }
         listView.adapter.update(true)
+    }
+
+    private fun sourceTitle(job: ChannelTransferEngine.Job): String {
+        val mc = org.telegram.messenger.MessagesController.getInstance(job.account)
+        val name = if (job.sourceId < 0) mc.getChat(-job.sourceId)?.title ?: "Kanal ${job.sourceId}"
+        else mc.getUser(job.sourceId)?.let { org.telegram.messenger.UserObject.getUserName(it) } ?: "Sohbet ${job.sourceId}"
+        return if (job.sourceTopicId > 0) "$name · konu #${job.sourceTopicId}" else name
     }
 
     private fun choose(title: String, options: List<String>, onPick: (Int) -> Unit) {
