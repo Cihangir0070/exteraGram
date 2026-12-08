@@ -7,7 +7,13 @@
 package com.cdsoftware.ultimate.ui
 
 import android.view.View
+import com.cdsoftware.ultimate.config.autoTranslateIncoming
 import com.cdsoftware.ultimate.config.cleanTrackingParams
+import com.cdsoftware.ultimate.config.keepSelfDestructMedia
+import com.cdsoftware.ultimate.config.noAds
+import com.cdsoftware.ultimate.config.replyInTheirLanguage
+import com.cdsoftware.ultimate.config.unlockProtectedContent
+import com.cdsoftware.ultimate.translate.AutoTranslate
 import com.cdsoftware.ultimate.config.ghostHideOnline
 import com.cdsoftware.ultimate.config.ghostHideRead
 import com.cdsoftware.ultimate.config.ghostHideRecording
@@ -58,7 +64,12 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         FILTERS,
         SAVE_BOTS,
         GHOST_READ_AFTER_SEND,
-        GHOST_OFFLINE_AFTER_SEND
+        GHOST_OFFLINE_AFTER_SEND,
+        NO_ADS,
+        KEEP_SELF_DESTRUCT,
+        UNLOCK_PROTECTED,
+        AUTO_TRANSLATE,
+        REPLY_IN_THEIR_LANGUAGE
     }
 
     override fun getTitle(): String = "Montegram"
@@ -123,6 +134,62 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             )
         )
         items.add(UItem.asShadow("Yalnızca telefonuna daha önce yüklenmiş mesajlar saklanabilir."))
+
+        items.add(UItem.asHeader("Medya ve içerik"))
+        items.add(
+            uCheck(
+                Item.KEEP_SELF_DESTRUCT, "Tek seferlik ve süreli medyayı kaydet", keepSelfDestructMedia,
+                subtext = "Açtığın anda galeriye kopyalanır, ekran görüntüsü de alınabilir",
+                icon = R.drawable.msg_gallery,
+            )
+        )
+        items.add(
+            uCheck(
+                Item.UNLOCK_PROTECTED, "Korumalı içeriği aç", unlockProtectedContent,
+                subtext = "Kaydetme ve kopyalama kapalı kanal, grup, mesaj ve hikâyeleri kaydet",
+                icon = R.drawable.msg_saved,
+            )
+        )
+        items.add(
+            UItem.asShadow(
+                "Gizli sohbetlerdeki süreli medya şifreli saklandığı için kopyalanamaz. Korumalı mesajları iletmeyi " +
+                    "Telegram sunucusu reddeder; kaydetme, kopyalama ve ekran görüntüsü çalışır. Korumalı içerik ayarı, " +
+                    "sohbet yeniden yüklenince ya da uygulama yeniden açılınca tam olarak uygulanır."
+            )
+        )
+
+        items.add(UItem.asHeader("Çeviri"))
+        items.add(
+            uCheck(
+                Item.AUTO_TRANSLATE, "Gerçek zamanlı çeviri", autoTranslateIncoming,
+                subtext = "Başka dilde yazılan sohbetler mesaj geldikçe otomatik çevrilir",
+                icon = R.drawable.msg_translate,
+            )
+        )
+        if (autoTranslateIncoming) {
+            items.add(
+                uCheck(
+                    Item.REPLY_IN_THEIR_LANGUAGE, "Yanıtı karşı tarafın dilinde gönder", replyInTheirLanguage,
+                    "Gönder tuşuna uzun bas → Çevir: yazdığın, sohbetin diline çevrilir",
+                )
+            )
+        }
+        items.add(
+            UItem.asShadow(
+                "Google, Yandex veya Microsoft çevirisi kullanılır; Premium gerekmez. Bir sohbette çeviriyi istemezsen " +
+                    "üstteki çeviri çubuğundan \"Orijinali göster\" de, o sohbet bir daha çevrilmez."
+            )
+        )
+
+        items.add(UItem.asHeader("Reklamlar"))
+        items.add(
+            uCheck(
+                Item.NO_ADS, "Sıfır reklam", noAds,
+                subtext = "Kanal sponsorlu mesajları, video reklamları, aramadaki sponsorlu sonuçlar ve proxy sponsor kanalı gösterilmez",
+                icon = R.drawable.msg_block,
+            )
+        )
+        items.add(UItem.asShadow())
 
         items.add(UItem.asHeader("Araçlar"))
         items.add(
@@ -189,6 +256,33 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             Item.DOWNLOADS -> presentFragment(DownloadCenterActivity())
             Item.BLOCK_WATCH -> presentFragment(BlockWatchActivity())
             Item.FILTERS -> presentFragment(MessageFiltersActivity())
+            Item.NO_ADS -> toggleBooleanSettingAndRefresh(item) { noAds = it }
+            Item.KEEP_SELF_DESTRUCT -> toggleWithConsent(item, keepSelfDestructMedia, "Süreli medyayı kaydet",
+                "Tek seferlik ya da süreli gönderilen fotoğraf ve videolar, açtığın anda galerine kopyalanır ve " +
+                    "ekran görüntüsü engeli kalkar. Karşı taraf bundan haberdar olmaz; o kişinin göndermeyi neden " +
+                    "süreli seçtiğini unutma. Değişiklik uygulama yeniden açılınca tam olarak uygulanır.") { keepSelfDestructMedia = it }
+            Item.UNLOCK_PROTECTED -> toggleWithConsent(item, unlockProtectedContent, "Korumalı içeriği aç",
+                "Sahibinin kaydetmeyi kapattığı kanal, grup, mesaj ve hikâyeleri kaydedebilir, kopyalayabilir ve ekran " +
+                    "görüntüsünü alabilirsin. Bu, Telegram kurallarına aykırıdır; hesabın için düşük de olsa risk taşır.") { unlockProtectedContent = it }
+            Item.AUTO_TRANSLATE -> {
+                toggleBooleanSettingAndRefresh(item) { autoTranslateIncoming = it; if (it) AutoTranslate.onEnabled() }
+                listView.adapter.update(true)
+            }
+            Item.REPLY_IN_THEIR_LANGUAGE -> toggleBooleanSettingAndRefresh(item) { replyInTheirLanguage = it }
+        }
+    }
+
+    /** Risky switches explain themselves once before turning on. */
+    private fun toggleWithConsent(item: UItem, current: Boolean, title: String, consent: String, set: (Boolean) -> Unit) {
+        if (!current) {
+            AlertDialog.Builder(parentActivity)
+                .setTitle(title)
+                .setMessage(consent)
+                .setPositiveButton("Aç") { _, _ -> toggleBooleanSettingAndRefresh(item) { set(it) } }
+                .setNegativeButton("Vazgeç", null)
+                .show()
+        } else {
+            toggleBooleanSettingAndRefresh(item) { set(it) }
         }
     }
 

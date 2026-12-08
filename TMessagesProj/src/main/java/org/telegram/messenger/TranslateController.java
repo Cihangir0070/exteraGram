@@ -225,6 +225,10 @@ public class TranslateController extends BaseController {
         if (!isDialogTranslatable(dialogId)) {
             return false;
         }
+        // ULTIMATE: real-time translation of chats in another language
+        if (com.cdsoftware.ultimate.translate.AutoTranslate.isAuto(dialogId)) {
+            return true;
+        }
         final TLRPC.Chat chat = getMessagesController().getChat(-dialogId);
         return chat != null && chat.autotranslation;
     }

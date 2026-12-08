@@ -59556,6 +59556,8 @@ public class TLRPC {
                     result.from_id = result.peer_id;
                 }
             }
+            // ULTIMATE: "unlock protected content" — this device may save and copy it
+            com.cdsoftware.ultimate.media.ProtectedContent.onMessage(result);
             return result;
         }
 

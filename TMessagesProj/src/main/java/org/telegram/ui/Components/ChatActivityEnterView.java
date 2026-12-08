@@ -5107,6 +5107,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                             progressDialog.showDelayed(150);
                             CharSequence[] text = new CharSequence[]{getEditField().getText()};
                             String resolvedSendToLang = TranslatorUtils.getResolvedSendTargetLanguageCode();
+                            // ULTIMATE: in translated chats, reply in the other side's language
+                            final String ultReplyLang = com.cdsoftware.ultimate.translate.AutoTranslate.replyLanguage(currentAccount, dialog_id);
+                            if (ultReplyLang != null) {
+                                resolvedSendToLang = ultReplyLang;
+                            }
                             TranslatorUtils.translate(text[0], resolvedSendToLang, MediaDataController.getInstance(currentAccount).getEntities(text, true), new TranslatorUtils.TranslateCallback() {
                                 @Override
                                 public void onSuccess(TLRPC.TL_textWithEntities translatedTextWithEntities) {
@@ -5494,6 +5499,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                     progressDialog.showDelayed(150);
                     CharSequence[] text = new CharSequence[]{getEditField().getText()};
                     String resolvedSendToLang = TranslatorUtils.getResolvedSendTargetLanguageCode();
+                    // ULTIMATE: in translated chats, reply in the other side's language
+                    final String ultReplyLang = com.cdsoftware.ultimate.translate.AutoTranslate.replyLanguage(currentAccount, dialog_id);
+                    if (ultReplyLang != null) {
+                        resolvedSendToLang = ultReplyLang;
+                    }
                     TranslatorUtils.translate(text[0], resolvedSendToLang, MediaDataController.getInstance(currentAccount).getEntities(text, true), new TranslatorUtils.TranslateCallback() {
                         @Override
                         public void onSuccess(TLRPC.TL_textWithEntities translatedTextWithEntities) {

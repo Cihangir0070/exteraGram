@@ -1577,7 +1577,10 @@ public class TL_stories {
                     result = new TL_storyItemSkipped();
                     break;
             }
-            return TLdeserialize(StoryItem.class, result, stream, constructor, exception);
+            // ULTIMATE: "unlock protected content" — this device may save the story
+            final StoryItem story = TLdeserialize(StoryItem.class, result, stream, constructor, exception);
+            com.cdsoftware.ultimate.media.ProtectedContent.onStory(story);
+            return story;
         }
     }
 

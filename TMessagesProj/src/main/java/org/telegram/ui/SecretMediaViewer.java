@@ -965,8 +965,11 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
                 WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR |
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE |
                 WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS;
-        windowLayoutParams.flags |= WindowManager.LayoutParams.FLAG_SECURE;
-        AndroidUtilities.logFlagSecure();
+        // ULTIMATE: allow screenshots of timed media when "keep self-destructing media" is on
+        if (!com.cdsoftware.ultimate.media.SelfDestructSaver.isEnabled()) {
+            windowLayoutParams.flags |= WindowManager.LayoutParams.FLAG_SECURE;
+            AndroidUtilities.logFlagSecure();
+        }
         centerImage.setParentView(containerView);
         centerImage.setForceCrossfade(true);
 
@@ -1535,6 +1538,8 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
                 videoHeight = sizeFull.h;
             }
         }
+        // ULTIMATE: keep a copy of one-time / timed media in the gallery
+        com.cdsoftware.ultimate.media.SelfDestructSaver.onOpened(currentAccount, messageObject, parentActivity);
         setCurrentCaption(messageObject, "", false, false);
         setCurrentCaption(messageObject, messageObject.caption, false, true);
         toggleActionBar(true, false);

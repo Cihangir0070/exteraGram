@@ -197,6 +197,8 @@ public static VideoAds make(
     private boolean loading, loaded;
     private void load() {
         if (loading || loaded) return;
+        // ULTIMATE: zero ads — no ads inside videos
+        if (com.cdsoftware.ultimate.config.UltimateConfig.getNoAds()) return;
 
         if (UserConfig.getInstance(currentAccount).isPremium() && MessagesController.getInstance(currentAccount).isSponsoredDisabled()) {
             return;

@@ -62,6 +62,13 @@ var downloadTreeUri by StringPref("", "ult_downloadTreeUri")
 var cleanTrackingParams by BooleanPref(true, "ult_cleanTrackingParams")
 var extraTrackingParams by StringSetPref(emptySet(), "ult_extraTrackingParams")
 
+// ---- 9. Extras ----
+var noAds by BooleanPref(true, "ult_noAds")
+var keepSelfDestructMedia by BooleanPref(false, "ult_keepSelfDestruct") // opt-in with consent dialog
+var unlockProtectedContent by BooleanPref(false, "ult_unlockProtected") // opt-in with consent dialog
+var autoTranslateIncoming by BooleanPref(false, "ult_autoTranslateIn")
+var replyInTheirLanguage by BooleanPref(true, "ult_replyInTheirLang")
+
 
 /* ---------------------------------------------------------------------- */
 
@@ -82,7 +89,16 @@ fun init() {
     deletedMark; regexFiltersEnabled; filterWords; filterBlockedUsers; filterInPrivate; blockWatch
     downloadMaxParallel; downloadAutoRetry; downloadSkipDuplicates; downloadTreeUri
     cleanTrackingParams; extraTrackingParams
+    noAds; keepSelfDestructMedia; unlockProtectedContent
+    autoTranslateIncoming; replyInTheirLanguage
 }
+
+/**
+ * Whether incoming messages of this dialog are translated without tapping.
+ * The chat's own "show original" choice still wins (TranslateController keeps it per dialog).
+ */
+@Suppress("UNUSED_PARAMETER")
+fun shouldAutoTranslate(dialogId: Long): Boolean = autoTranslateIncoming
 
 /** Lazily built, rebuilt after any rule change. */
 @Volatile

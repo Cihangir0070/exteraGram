@@ -2071,7 +2071,10 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                             createQualityItem(popupLayout);
                         }
 
-                        if (!unsupported && allowShare && !currentStory.isLive) {
+                        // ULTIMATE: with "unlock protected content" every story can be saved, also non-public ones
+                        final boolean ultSave = com.cdsoftware.ultimate.media.ProtectedContent.isEnabled() && currentStory.storyItem != null
+                                && !(currentStory.storyItem instanceof TL_stories.TL_storyItemDeleted) && !(currentStory.storyItem instanceof TL_stories.TL_storyItemSkipped);
+                        if (!unsupported && (allowShare || ultSave) && !currentStory.isLive) {
                             if (UserConfig.getInstance(currentAccount).isPremium() || true) {
                                 ActionBarMenuItem.addItem(popupLayout, R.drawable.msg_gallery, getString(R.string.SaveToGallery), false, resourcesProvider).setOnClickListener(v -> {
                                     saveToGallery();
@@ -7190,7 +7193,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                 if (storyItem.pinned) {
                     final long did = storyItem.dialogId;
                     final TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-did);
-                    if (chat != null && chat.noforwards) {
+                    if (chat != null && chat.noforwards && !com.cdsoftware.ultimate.media.ProtectedContent.isEnabled() /* ULTIMATE */) {
                         return false;
                     }
                 }

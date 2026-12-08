@@ -6771,6 +6771,10 @@ public class MessagesController extends BaseController implements NotificationCe
         if (chat == null) {
             return false;
         }
+        // ULTIMATE: "unlock protected content"
+        if (com.cdsoftware.ultimate.media.ProtectedContent.isEnabled()) {
+            return false;
+        }
         if (chat.migrated_to != null) {
             TLRPC.Chat migratedTo = getChat(chat.migrated_to.channel_id);
             if (migratedTo != null) {
@@ -6794,6 +6798,10 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public boolean isUserNoForwards(TLRPC.UserFull userFull) {
         if (userFull == null) {
+            return false;
+        }
+        // ULTIMATE: "unlock protected content"
+        if (com.cdsoftware.ultimate.media.ProtectedContent.isEnabled()) {
             return false;
         }
 
@@ -11041,6 +11049,10 @@ public class MessagesController extends BaseController implements NotificationCe
                 TLRPC.TL_help_promoData res = (TLRPC.TL_help_promoData) response;
 
                 if (res.proxy && RemoteUtils.getBooleanConfigValue(RemoteUtils.HIDE_ADS, false)) {
+                    noDialog = true;
+                }
+                // ULTIMATE: zero ads — no proxy sponsor channel pinned on top of the chat list
+                if (res.proxy && com.cdsoftware.ultimate.config.UltimateConfig.getNoAds()) {
                     noDialog = true;
                 }
 
@@ -21976,6 +21988,10 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public SponsoredMessagesInfo getSponsoredMessages(long dialogId) {
+        // ULTIMATE: zero ads — never ask the server for sponsored messages
+        if (com.cdsoftware.ultimate.config.UltimateConfig.getNoAds()) {
+            return null;
+        }
         SponsoredMessagesInfo info = sponsoredMessages.get(dialogId);
         if (info != null && (info.loading || Math.abs(SystemClock.elapsedRealtime() - info.loadTime) <= 5 * 60 * 1000)) {
             return info;
