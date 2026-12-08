@@ -74,6 +74,10 @@ public final class ChannelTransferEngine {
         public boolean skipSameName;
         /** Jobs created together from several sources share this id (empty = alone). */
         public String batch = "";
+        /** "📁 Title" message before this source's content and a pinned "📑 İÇİNDEKİLER" index. */
+        public boolean headings;
+        /** Id of this source's "📁 Title" message in the target (0 = not sent yet). */
+        public int headerMsgId;
         /** Forum clone state: source topic id → target topic id (0 = General). */
         public final Map<Integer, Integer> topicMap = new TreeMap<>();
         /** Forum clone state: source topic id → last processed message id. */
@@ -97,6 +101,7 @@ public final class ChannelTransferEngine {
             o.put("kinds", kinds);
             o.put("sourceTopic", sourceTopicId).put("cloneTopics", cloneTopics).put("skipSameName", skipSameName);
             o.put("batch", batch == null ? "" : batch);
+            o.put("headings", headings).put("headerMsgId", headerMsgId);
             o.put("keywords", new JSONArray(filter.keywords));
             o.put("extensions", new JSONArray(new ArrayList<>(filter.extensions)));
             JSONObject map = new JSONObject();
@@ -150,6 +155,8 @@ public final class ChannelTransferEngine {
             j.cloneTopics = o.optBoolean("cloneTopics");
             j.skipSameName = o.optBoolean("skipSameName");
             j.batch = o.optString("batch", "");
+            j.headings = o.optBoolean("headings");
+            j.headerMsgId = o.optInt("headerMsgId");
             JSONArray kw = o.optJSONArray("keywords");
             if (kw != null) for (int i = 0; i < kw.length(); i++) j.filter.keywords.add(kw.optString(i));
             JSONArray ext = o.optJSONArray("extensions");
@@ -265,6 +272,224 @@ public final class ChannelTransferEngine {
         TransferService.ensureRunning();
     }
 
+    /**
+     * Starts a group. With headings the sources run one after another, so each
+     * source's content stays under its own "📁 Title" message; otherwise all at once.
+     */
+    public synchronized void startGroup(Job j) {
+        List<Job> g = group(j);
+        if (g.isEmpty()) return;
+        Job head = g.get(0);
+        if (!head.headings || head.cloneTopics || g.size() == 1) {
+            for (Job x : g) start(x);
+            return;
+        }
+        Job first = null;
+        for (Job x : g) {
+            if (x.status != Status.DONE) {
+                first = x;
+                break;
+            }
+        }
+        start(first != null ? first : head);
+    }
+
+    private synchronized void startNextInBatch(Job j) {
+        List<Job> g = group(j);
+        int i = g.indexOf(j);
+        if (i >= 0 && i + 1 < g.size()) {
+            Job next = g.get(i + 1);
+            if (next.status != Status.RUNNING) start(next);
+        }
+    }
+
+    private static String sourceTitle(Job j) {
+        MessagesController mc = MessagesController.getInstance(j.account);
+        String name;
+        if (j.sourceId < 0) {
+            TLRPC.Chat c = mc.getChat(-j.sourceId);
+            name = c != null && c.title != null ? c.title : "Kanal";
+        } else {
+            TLRPC.User u = mc.getUser(j.sourceId);
+            name = u != null ? org.telegram.messenger.UserObject.getUserName(u) : "Sohbet";
+        }
+        if (j.sourceTopicId > 0) {
+            try {
+                TLRPC.TL_forumTopic t = mc.getTopicsController().findTopic(-j.sourceId, j.sourceTopicId);
+                if (t != null && t.title != null) name = name + " · " + t.title;
+            } catch (Throwable ignore) {
+            }
+        }
+        return name;
+    }
+
+    /**
+     * Sends a text message; the part from {@code boldFrom} on is bold.
+     *
+     * @return its id in the target, or -1 if the job was failed
+     */
+    private int sendText(Job j, TLRPC.InputPeer to, int topic, String text, int boldFrom, List<TLRPC.MessageEntity> entities) {
+        while (j.status == Status.RUNNING) {
+            TLRPC.TL_messages_sendMessage req = new TLRPC.TL_messages_sendMessage();
+            req.peer = to;
+            req.message = text;
+            req.random_id = Utilities.random.nextLong();
+            req.silent = j.silent;
+            req.no_webpage = true;
+            if (entities != null) {
+                req.entities.addAll(entities);
+            } else if (boldFrom >= 0 && boldFrom < text.length()) {
+                TLRPC.TL_messageEntityBold b = new TLRPC.TL_messageEntityBold();
+                b.offset = boldFrom;
+                b.length = text.length() - boldFrom;
+                req.entities.add(b);
+            }
+            if (!req.entities.isEmpty()) req.flags |= 8;
+            if (topic != 0) {
+                TLRPC.TL_inputReplyToMessage r = new TLRPC.TL_inputReplyToMessage();
+                r.reply_to_msg_id = topic;
+                r.top_msg_id = topic;
+                r.flags |= 1;
+                req.reply_to = r;
+                req.flags |= 1;
+            }
+            Result r = call(j.account, req);
+            if (r.floodWait > 0) {
+                if (!floodSleep(j, r.floodWait)) return -1;
+                continue;
+            }
+            if (r.error != null) {
+                fail(j, "Başlık mesajı gönderilemedi: " + r.error);
+                return -1;
+            }
+            int id = sentId(j.account, r.response);
+            if (id <= 0) {
+                fail(j, "Başlık mesajı gönderildi ama numarası alınamadı.");
+                return -1;
+            }
+            return id;
+        }
+        return -1;
+    }
+
+    private static int sentId(int account, TLObject response) {
+        if (response instanceof TLRPC.TL_updateShortSentMessage) {
+            return ((TLRPC.TL_updateShortSentMessage) response).id;
+        }
+        if (response instanceof TLRPC.Updates) {
+            TLRPC.Updates u = (TLRPC.Updates) response;
+            MessagesController.getInstance(account).processUpdates(u, false);
+            for (TLRPC.Update up : u.updates) {
+                if (up instanceof TL_update.TL_updateMessageID) return ((TL_update.TL_updateMessageID) up).id;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Writes (or edits) the pinned "📑 İÇİNDEKİLER" message of the target: one line per
+     * source, linked to its "📁 Title" message. Best effort — never fails the job.
+     */
+    private void updateIndex(Job j, TLRPC.InputPeer to) {
+        try {
+            List<Job> list = new ArrayList<>();
+            synchronized (this) {
+                for (Job x : jobs) {
+                    if (x.account == j.account && x.targetId == j.targetId && x.topicId == j.topicId
+                            && x.headings && !x.cloneTopics && x.headerMsgId > 0) list.add(x);
+                }
+            }
+            if (list.isEmpty()) return;
+            Collections.sort(list, (a, b) -> Integer.compare(a.headerMsgId, b.headerMsgId));
+            MessagesController mc = MessagesController.getInstance(j.account);
+            String linkBase = null;
+            if (j.targetId < 0) {
+                TLRPC.Chat t = mc.getChat(-j.targetId);
+                String username = t != null ? org.telegram.messenger.ChatObject.getPublicUsername(t) : null;
+                linkBase = username != null && !username.isEmpty()
+                        ? "https://t.me/" + username + "/" : "https://t.me/c/" + (-j.targetId) + "/";
+            }
+            StringBuilder sb = new StringBuilder("📑 İÇİNDEKİLER
+");
+            List<TLRPC.MessageEntity> entities = new ArrayList<>();
+            TLRPC.TL_messageEntityBold head = new TLRPC.TL_messageEntityBold();
+            head.offset = 0;
+            head.length = sb.length() - 1;
+            entities.add(head);
+            int n = 1;
+            for (Job x : list) {
+                sb.append('
+').append(n++).append(". ");
+                String title = sourceTitle(x);
+                int start = sb.length();
+                sb.append(title);
+                if (linkBase != null) {
+                    TLRPC.TL_messageEntityTextUrl link = new TLRPC.TL_messageEntityTextUrl();
+                    link.offset = start;
+                    link.length = title.length();
+                    link.url = linkBase + x.headerMsgId;
+                    entities.add(link);
+                }
+            }
+            String text = sb.length() > 4000 ? sb.substring(0, 4000) : sb.toString();
+            if (text.length() < sb.length()) {
+                List<TLRPC.MessageEntity> kept = new ArrayList<>();
+                for (TLRPC.MessageEntity e : entities) if (e.offset + e.length <= text.length()) kept.add(e);
+                entities = kept;
+            }
+
+            String key = "index_" + j.account + "_" + j.targetId + "_" + j.topicId;
+            int indexId = prefs().getInt(key, 0);
+            if (indexId > 0) {
+                TLRPC.TL_messages_editMessage edit = new TLRPC.TL_messages_editMessage();
+                edit.peer = to;
+                edit.id = indexId;
+                edit.message = text;
+                edit.flags |= 2048;
+                edit.no_webpage = true;
+                edit.entities.addAll(entities);
+                edit.flags |= 8;
+                Result r = call(j.account, edit);
+                if (r.error == null && r.floodWait == 0) {
+                    if (r.response instanceof TLRPC.Updates) mc.processUpdates((TLRPC.Updates) r.response, false);
+                    return;
+                }
+                if (r.error != null && r.error.contains("MESSAGE_NOT_MODIFIED")) return;
+                if (r.floodWait > 0) return; // next finished source will try again
+                indexId = 0; // deleted meanwhile: write a new one
+            }
+            TLRPC.TL_messages_sendMessage req = new TLRPC.TL_messages_sendMessage();
+            req.peer = to;
+            req.message = text;
+            req.random_id = Utilities.random.nextLong();
+            req.silent = true;
+            req.no_webpage = true;
+            req.entities.addAll(entities);
+            req.flags |= 8;
+            if (j.topicId != 0) {
+                TLRPC.TL_inputReplyToMessage rt = new TLRPC.TL_inputReplyToMessage();
+                rt.reply_to_msg_id = (int) j.topicId;
+                rt.top_msg_id = (int) j.topicId;
+                rt.flags |= 1;
+                req.reply_to = rt;
+                req.flags |= 1;
+            }
+            Result r = call(j.account, req);
+            if (r.error != null || r.floodWait > 0) return;
+            int id = sentId(j.account, r.response);
+            if (id <= 0) return;
+            prefs().edit().putInt(key, id).apply();
+            TLRPC.TL_messages_updatePinnedMessage pin = new TLRPC.TL_messages_updatePinnedMessage();
+            pin.peer = to;
+            pin.id = id;
+            pin.silent = true;
+            Result p = call(j.account, pin);
+            if (p.response instanceof TLRPC.Updates) mc.processUpdates((TLRPC.Updates) p.response, false);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
     private void run(Job j) {
         MessagesController mc = MessagesController.getInstance(j.account);
         try {
@@ -284,6 +509,15 @@ public final class ChannelTransferEngine {
                 fail(j, "Kaynak veya hedef bulunamadı. İkisini de bir kez açıp tekrar dene.");
                 return;
             }
+            boolean useHeadings = j.headings && !j.cloneTopics;
+            if (useHeadings && j.headerMsgId == 0) {
+                int id = sendText(j, to, (int) j.topicId, "📁 " + sourceTitle(j), 3, null);
+                if (id <= 0) return; // sendText already failed the job
+                synchronized (this) {
+                    j.headerMsgId = id;
+                    save();
+                }
+            }
             boolean finished;
             if (j.cloneTopics) {
                 finished = runForumClone(j, mc, from, to);
@@ -291,7 +525,13 @@ public final class ChannelTransferEngine {
                 finished = stream(j, from, to, j.sourceTopicId, (int) j.topicId, j.sourceTopicId == 1,
                         () -> j.lastId, v -> j.lastId = v);
             }
-            if (finished) finish(j);
+            if (finished) {
+                finish(j);
+                if (useHeadings) {
+                    updateIndex(j, to);
+                    startNextInBatch(j);
+                }
+            }
         } catch (Throwable e) {
             FileLog.e(e);
             fail(j, e.getMessage());

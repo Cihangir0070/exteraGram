@@ -38,6 +38,7 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         const val ID_KEYWORDS = 14
         const val ID_EXTENSIONS = 15
         const val ID_SKIP_NAME = 16
+        const val ID_HEADINGS = 17
         const val MB = 1024L * 1024L
         val SIZE_CHOICES = longArrayOf(0, 1 * MB, 10 * MB, 50 * MB, 100 * MB, 500 * MB, 1024 * MB, 2048 * MB)
         val DURATION_CHOICES = intArrayOf(0, 30, 60, 5 * 60, 10 * 60, 30 * 60, 60 * 60, 2 * 60 * 60)
@@ -151,6 +152,16 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         items.add(uCheck(ID_DROP_AUTHOR, "Kaynak adını gizle", j.dropAuthor, subtext = "Mesajlar \"iletildi\" etiketi olmadan gönderilir", searchable = false))
         items.add(uCheck(ID_SILENT, "Sessiz gönder", j.silent, subtext = "Hedefte bildirim sesi çıkmaz", searchable = false))
         items.add(uCheck(ID_SKIP_NAME, "Aynı adlı dosyaları atla", j.skipSameName, subtext = "Bu hedefe daha önce aynı adla gönderilmiş dosya tekrar gönderilmez", searchable = false))
+        if (!j.cloneTopics) {
+            items.add(
+                uCheck(
+                    ID_HEADINGS, "Başlıklarla ayır", j.headings,
+                    subtext = "Her kaynağın önüne 📁 başlık mesajı koyar, hedefe sabitli 📑 İÇİNDEKİLER listesi ekler" +
+                        if (g.size > 1) "; kaynaklar sırayla aktarılır" else "",
+                    searchable = false,
+                )
+            )
+        }
         items.add(uButton(ID_RESET, "Baştan başla", R.drawable.msg_retry, searchable = false))
         items.add(uButton(ID_DELETE, "Aktarmayı sil", R.drawable.msg_delete, red = true, searchable = false))
         items.add(UItem.asShadow("Aynı kaynak ve hedef için yeni bir aktarma, öncekinin kaldığı yerden devam eder; aynı mesaj iki kez gönderilmez."))
@@ -160,7 +171,8 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         val j = job ?: return
         val editable = group.none { it.status == Status.RUNNING }
         when {
-            item.id == ID_START -> if (!editable) each { engine.pause(it) } else each { engine.start(it) }
+            item.id == ID_START -> if (!editable) each { engine.pause(it) } else engine.startGroup(j)
+            item.id == ID_HEADINGS && editable -> toggleBooleanSettingAndRefresh(item) { v -> each { it.headings = v; engine.pause(it) } }
             item.id == ID_DROP_AUTHOR && editable -> toggleBooleanSettingAndRefresh(item) { v -> each { it.dropAuthor = v; engine.pause(it) } }
             item.id == ID_SILENT && editable -> toggleBooleanSettingAndRefresh(item) { v -> each { it.silent = v; engine.pause(it) } }
             item.id == ID_SKIP_NAME && editable -> toggleBooleanSettingAndRefresh(item) { v -> each { it.skipSameName = v; engine.pause(it) } }
@@ -189,6 +201,7 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
                 j.sent = 0
                 j.skipped = 0
                 j.topicLast.clear()
+                j.headerMsgId = 0 // a fresh "📁 Title" message before the re-sent content
                 engine.pause(j)
             }
             item.id == ID_DELETE -> confirm("Aktarma silinsin mi?", "Hedefe gönderilmiş mesajlar silinmez; yalnızca bu aktarma listeden kalkar.") {
