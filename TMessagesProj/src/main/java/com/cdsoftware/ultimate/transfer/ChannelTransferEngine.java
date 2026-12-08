@@ -409,8 +409,7 @@ public final class ChannelTransferEngine {
                 linkBase = username != null && !username.isEmpty()
                         ? "https://t.me/" + username + "/" : "https://t.me/c/" + (-j.targetId) + "/";
             }
-            StringBuilder sb = new StringBuilder("📑 İÇİNDEKİLER
-");
+            StringBuilder sb = new StringBuilder("📑 İÇİNDEKİLER\n");
             List<TLRPC.MessageEntity> entities = new ArrayList<>();
             TLRPC.TL_messageEntityBold head = new TLRPC.TL_messageEntityBold();
             head.offset = 0;
@@ -418,8 +417,7 @@ public final class ChannelTransferEngine {
             entities.add(head);
             int n = 1;
             for (Job x : list) {
-                sb.append('
-').append(n++).append(". ");
+                sb.append('\n').append(n++).append(". ");
                 String title = sourceTitle(x);
                 int start = sb.length();
                 sb.append(title);
