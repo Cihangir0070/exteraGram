@@ -43,9 +43,10 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Runs channel→channel transfers with messages.forwardMessages, oldest first,
- * resuming from the last processed id. Never copies a source with
- * "restrict saving content" (Chat.noforwards / Message.noforwards): those are
- * skipped by {@link TransferPlan.Filter} and a protected source stops the job.
+ * resuming from the last processed id. A source with "restrict saving content"
+ * (Chat.noforwards) is only copied into a personal archive — Saved Messages or a
+ * small private chat the user created — by downloading and re-uploading each
+ * message ({@link PersonalArchiveCopier}); into any other target it stops the job.
  * Jobs run while the app process is alive; they persist and can be resumed.
  */
 public final class ChannelTransferEngine {
@@ -78,6 +79,8 @@ public final class ChannelTransferEngine {
         /** Forum clone state: source topic id → last processed message id. */
         public final Map<Integer, Integer> topicLast = new HashMap<>();
         public volatile Status status = Status.PAUSED;
+        /** Set while running: the source is protected, so messages are copied, not forwarded. */
+        transient volatile boolean archiveCopy;
         public String error;
 
         JSONObject toJson() throws Exception {
@@ -266,9 +269,14 @@ public final class ChannelTransferEngine {
         MessagesController mc = MessagesController.getInstance(j.account);
         try {
             TLRPC.Chat sourceChat = j.sourceId < 0 ? mc.getChat(-j.sourceId) : null;
+            j.archiveCopy = false;
             if (sourceChat != null && sourceChat.noforwards) {
-                fail(j, "Bu kanal aktarıma kapalı (içerik kaydetme kısıtlı). Aktarılamaz.");
-                return;
+                String why = PersonalArchiveCopier.checkPersonalArchive(j.account, j.targetId);
+                if (why != null) {
+                    fail(j, "Bu kaynak korumalı (içerik kaydetme kısıtlı). " + why);
+                    return;
+                }
+                j.archiveCopy = true; // download + upload into the personal archive
             }
             TLRPC.InputPeer from = mc.getInputPeer(j.sourceId);
             TLRPC.InputPeer to = mc.getInputPeer(j.targetId);
@@ -325,6 +333,45 @@ public final class ChannelTransferEngine {
     }
 
     private static final int FWD_OK = 0, FWD_STOP = 1, FWD_SKIP = 2;
+
+    /**
+     * Personal archive copy of a batch: each message is downloaded and sent again,
+     * oldest first. Albums arrive as separate messages.
+     *
+     * @return false if the job must stop
+     */
+    private boolean copyBatch(Job j, Map<Integer, TLRPC.Message> rawById, TLRPC.InputPeer to, List<Integer> ids, int topic) {
+        List<Integer> sorted = new ArrayList<>(ids);
+        Collections.sort(sorted);
+        String[] error = new String[1];
+        int[] flood = new int[1];
+        for (Integer id : sorted) {
+            TLRPC.Message m = rawById.get(id);
+            if (m == null) continue;
+            while (true) {
+                if (j.status != Status.RUNNING) return false;
+                int r = PersonalArchiveCopier.copy(j.account, m, to, topic, j.silent, () -> j.status == Status.RUNNING, error, flood);
+                if (r == PersonalArchiveCopier.STOP && flood[0] > 0) {
+                    if (!floodSleep(j, flood[0])) return false;
+                    continue; // same message again
+                }
+                if (r == PersonalArchiveCopier.STOP) return false;
+                synchronized (this) {
+                    if (r == PersonalArchiveCopier.OK) j.sent++;
+                    else j.skipped++;
+                    save();
+                }
+                changed();
+                if (error[0] != null && error[0].contains("CHAT_WRITE_FORBIDDEN")) {
+                    fail(j, "Hedefe yazma iznin yok.");
+                    return false;
+                }
+                break;
+            }
+            sleep(PAUSE_BETWEEN_BATCHES_MS / 3);
+        }
+        return true;
+    }
 
     /** Errors caused by individual messages, not by the job itself. */
     private static boolean isPerMessageError(String error) {
@@ -437,9 +484,11 @@ public final class ChannelTransferEngine {
             if (raw.isEmpty()) return true;
             List<Msg> page = new ArrayList<>();
             Map<Integer, String> names = new HashMap<>();
+            Map<Integer, TLRPC.Message> rawById = new HashMap<>();
+            for (TLRPC.Message m : raw) rawById.put(m.id, m);
             for (TLRPC.Message m : raw) {
                 if (generalOnly && m.reply_to != null && m.reply_to.forum_topic) continue; // belongs to another topic
-                Msg msg = toMsg(m);
+                Msg msg = toMsg(m, j.archiveCopy);
                 if (sentNames != null && !msg.fileName.isEmpty()) {
                     if (sentNames.contains(msg.fileName)) continue; // same file name already sent
                     names.put(msg.id, msg.fileName);
@@ -448,7 +497,9 @@ public final class ChannelTransferEngine {
             }
             for (List<Integer> batch : TransferPlan.batches(page, j.filter, Collections.emptySet())) {
                 if (j.status != Status.RUNNING) return false;
-                if (!forwardOrSkip(j, from, to, batch, dstTopic)) return false;
+                if (j.archiveCopy) {
+                    if (!copyBatch(j, rawById, to, batch, dstTopic)) return false;
+                } else if (!forwardOrSkip(j, from, to, batch, dstTopic)) return false;
                 synchronized (this) {
                     setLast.set(Math.max(last.get(), Collections.max(batch)));
                     save();
@@ -620,7 +671,7 @@ public final class ChannelTransferEngine {
         prefs().edit().putStringSet(namesKey(j), new HashSet<>(names)).apply();
     }
 
-    private static Msg toMsg(TLRPC.Message m) {
+    private static Msg toMsg(TLRPC.Message m, boolean archiveCopy) {
         boolean service = m instanceof TLRPC.TL_messageService || m.action != null;
         Kind kind;
         if (MessageObject.isStickerMessage(m)) kind = Kind.STICKER;
@@ -637,7 +688,7 @@ public final class ChannelTransferEngine {
         long size = doc != null ? doc.size : MessageObject.getMessageSize(m);
         int duration = doc != null ? (int) Math.round(MessageObject.getDocumentDuration(doc)) : 0;
         String fileName = doc != null ? org.telegram.messenger.FileLoader.getDocumentFileName(doc) : "";
-        return new Msg(m.id, kind, size, duration, m.date, m.grouped_id, m.noforwards, service, m.message, fileName);
+        return new Msg(m.id, kind, size, duration, m.date, m.grouped_id, m.noforwards && !archiveCopy, service, m.message, fileName);
     }
 
     private static final class Result {

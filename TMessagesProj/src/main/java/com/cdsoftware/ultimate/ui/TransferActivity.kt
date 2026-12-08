@@ -54,7 +54,8 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
                 "Aktarmaya açık bir kanaldaki mesajları en eskiden başlayarak seçtiğin kanala veya konuya iletir. " +
                     "Kaynak ve hedefi listeden ya da bağlantıyla (t.me/kanal, t.me/+davet, t.me/kanal/konu) seçebilirsin; " +
                     "konulu gruplarda konuları hedefte aynen oluşturarak klonlayabilirsin. Birden fazla kaynak seçersen hepsi aynı anda " +
-                    "aynı hedefe aktarılır. İçerik kaydetmesi kısıtlı kanallar aktarılamaz."
+                    "aynı hedefe aktarılır. İçerik kaydetmesi kısıtlı kanallar yalnızca kişisel arşivine (Kayıtlı Mesajlar veya " +
+                    "en fazla 5 üyeli kendi gizli kanalın) indirilip yüklenerek aktarılır."
             )
         )
         val jobs = ChannelTransferEngine.get().jobs()
@@ -95,16 +96,6 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
         val picker = DialogsActivity(args)
         picker.setDelegate { fragment, dids, _, _, _, _, _, _ ->
             val source = dids.firstOrNull()?.dialogId ?: return@setDelegate true
-            val chat = if (source < 0) messagesController.getChat(-source) else null
-            if (chat != null && chat.noforwards) {
-                fragment.finishFragment()
-                AlertDialog.Builder(parentActivity)
-                    .setTitle("Aktarılamaz")
-                    .setMessage("Bu kanalda içerik kaydetme kısıtlı. Kanal sahibi aktarmaya izin vermediği için bu kanal kaynak olarak seçilemez.")
-                    .setPositiveButton("Tamam", null)
-                    .show()
-                return@setDelegate true
-            }
             fragment.finishFragment()
             addSource(source, 0)
             true
@@ -115,10 +106,13 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
     /** Adds a source and asks whether to add another one or go on to the target. */
     private fun addSource(source: Long, sourceTopic: Int) {
         pendingSources[source] = sourceTopic
-        val names = pendingSources.keys.joinToString("\n") { "• " + title(currentAccount, it) }
+        val names = pendingSources.keys.joinToString("\n") { "• " + title(currentAccount, it) + if (isProtected(it)) " 🔒" else "" }
+        val protectedNote = if (pendingSources.keys.any { isProtected(it) })
+            "\n\n🔒 Korumalı kaynak: mesajlar indirilip yeniden yüklenir. Hedef yalnızca kişisel arşivin olabilir: " +
+                "Kayıtlı Mesajlar ya da senin kurduğun, en fazla 5 üyeli gizli bir kanal veya grup." else ""
         AlertDialog.Builder(parentActivity)
             .setTitle("Kaynaklar (${pendingSources.size})")
-            .setMessage("$names\n\nBaşka kaynak eklersen hepsi aynı anda aynı hedefe aktarılır.")
+            .setMessage("$names\n\nBaşka kaynak eklersen hepsi aynı anda aynı hedefe aktarılır.$protectedNote")
             .setPositiveButton("Hedefi seç") { _, _ -> chooseTarget() }
             .setNeutralButton("Kaynak ekle") { _, _ -> chooseHow("Kaynak", { pickSource() }) { sourceByLink() } }
             .setNegativeButton("Vazgeç") { _, _ -> pendingSources.clear() }
@@ -146,11 +140,6 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
             TransferLinks.resolve(currentAccount, text) { target, error ->
                 if (target == null) {
                     showError(error ?: "Bağlantı çözülemedi.")
-                    return@resolve
-                }
-                val chat = messagesController.getChat(-target.dialogId)
-                if (chat != null && chat.noforwards) {
-                    showError("Bu kanalda içerik kaydetme kısıtlı. Kanal sahibi aktarmaya izin vermediği için bu kanal kaynak olarak seçilemez.")
                     return@resolve
                 }
                 addSource(target.dialogId, target.topicId)
@@ -186,6 +175,9 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
         if (fragmentView != null) listView.adapter.update(true)
         presentFragment(TransferJobActivity(created.last().id))
     }
+
+    private fun isProtected(dialogId: Long): Boolean =
+        dialogId < 0 && messagesController.getChat(-dialogId)?.noforwards == true
 
     private fun showError(message: String) {
         val activity = parentActivity ?: return
