@@ -257,8 +257,19 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         return if (lines.isEmpty()) null else lines.joinToString("\n\n")
     }
 
+    /** Which source topic goes to which target topic — to check where messages land. */
+    private fun mappingText(j: ChannelTransferEngine.Job): String? {
+        if (j.topicMap.isEmpty()) return null
+        val tc = org.telegram.messenger.MessagesController.getInstance(j.account).topicsController
+        fun name(chatId: Long, id: Int): String =
+            if (id == 0 || id == 1) "Genel" else tc.findTopic(chatId, id.toLong())?.title ?: "#$id"
+        return "Konu eşlemesi:\n" + j.topicMap.entries.sortedBy { it.key }.joinToString("\n") { (src, dst) ->
+            "• ${name(-j.sourceId, src)} → ${name(-j.targetId, dst)}" + if (dst != 0) " (#$dst)" else ""
+        }
+    }
+
     private fun showErrors() {
-        val text = errorNote(group) ?: return
+        val text = listOfNotNull(errorNote(group), job?.let { mappingText(it) }).joinToString("\n\n").ifEmpty { null } ?: return
         AlertDialog.Builder(parentActivity)
             .setTitle("Ayrıntı")
             .setMessage(text)

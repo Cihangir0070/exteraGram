@@ -855,17 +855,40 @@ public final class ChannelTransferEngine {
         List<TLRPC.TL_forumTopic> dstTopics = loadTopics(j, to);
         if (dstTopics == null) return false;
         Map<String, Integer> dstByTitle = new HashMap<>();
+        Set<Integer> dstIds = new HashSet<>();
         // keep the oldest of same-named topics already in the target
         for (TLRPC.TL_forumTopic t : dstTopics) {
+            dstIds.add(t.id);
             Integer had = dstByTitle.get(titleKey(t.title));
             if (had == null || t.id < had) dstByTitle.put(titleKey(t.title), t.id);
+        }
+        // A remembered target topic that no longer exists (deleted, e.g. while removing
+        // duplicates) would send that topic's messages to General: map it again.
+        synchronized (this) {
+            boolean dropped = false;
+            for (java.util.Iterator<Map.Entry<Integer, Integer>> it = j.topicMap.entrySet().iterator(); it.hasNext(); ) {
+                Map.Entry<Integer, Integer> e = it.next();
+                if (e.getValue() != 0 && !dstIds.contains(e.getValue())) {
+                    it.remove();
+                    dropped = true;
+                }
+            }
+            if (dropped) save();
         }
         Map<String, Integer> opened;
         synchronized (OPENED_TOPICS) {
             opened = OPENED_TOPICS.get(targetKey);
             if (opened == null) OPENED_TOPICS.put(targetKey, opened = new HashMap<>());
-            for (Map.Entry<String, Integer> e : opened.entrySet()) {
-                if (!dstByTitle.containsKey(e.getKey())) dstByTitle.put(e.getKey(), e.getValue());
+            int newestListed = 0;
+            for (int id : dstIds) newestListed = Math.max(newestListed, id);
+            for (java.util.Iterator<Map.Entry<String, Integer>> it = opened.entrySet().iterator(); it.hasNext(); ) {
+                Map.Entry<String, Integer> e = it.next();
+                if (dstIds.contains(e.getValue()) || dstByTitle.containsKey(e.getKey())) continue;
+                if (e.getValue() > newestListed) {
+                    dstByTitle.put(e.getKey(), e.getValue()); // opened just now, not listed yet
+                } else {
+                    it.remove(); // opened earlier and deleted since
+                }
             }
         }
         for (TLRPC.TL_forumTopic t : srcTopics) {
