@@ -1900,6 +1900,9 @@ public class ChatActivity extends BaseFragment implements
     private final static int copy = 10;
     private final static int forward = 11;
     private final static int forward_noquote = 96;
+    private final static int ult_bulk_select = 2910; // ULTIMATE: select the newest 10/50/…/all
+    /** ULTIMATE: selection may grow past Telegram's 100 for forwarding and saving in bulk. */
+    private final static int ULT_MAX_SELECTED = 1000;
     private final static int export_image = 97;
     private final static int delete = 12;
     private final static int chat_enc_timer = 13;
@@ -4214,8 +4217,19 @@ public class ChatActivity extends BaseFragment implements
                         undoView.showWithAction(0, UndoView.ACTION_TEXT_COPIED, null);
                     }
                     clearSelectionMode();
+                } else if (id == ult_bulk_select) {
+                    ultShowBulkSelect(); // ULTIMATE
                 } else if (id == delete) {
                     if (getParentActivity() == null) {
+                        return;
+                    }
+                    // ULTIMATE: Telegram deletes at most 100 messages per request
+                    if (selectedMessagesIds[0].size() + selectedMessagesIds[1].size() > 100) {
+                        new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                                .setTitle("Çok fazla mesaj")
+                                .setMessage("Telegram aynı anda en fazla 100 mesaj siler. Seçimi 100'e indir (Toplu seç → 100) ve parça parça sil.")
+                                .setPositiveButton("Tamam", null)
+                                .show();
                         return;
                     }
                     createDeleteMessagesAlert(null, null);
@@ -11327,6 +11341,7 @@ public class ChatActivity extends BaseFragment implements
             }
             actionModeViews.add(actionMode.addItemWithWidth(share, R.drawable.msg_shareout, dp(48), LocaleController.getString(R.string.ShareFile)));
             actionModeViews.add(actionMode.addItemWithWidth(export_image, R.drawable.msg_photos, dp(48), LocaleController.getString(R.string.MessageExport)));
+            actionModeViews.add(actionMode.addItemWithWidth(ult_bulk_select, R.drawable.msg_select, dp(48), "Toplu seç")); // ULTIMATE
             actionModeViews.add(actionMode.addItemWithWidth(delete, R.drawable.msg_delete, dp(48), LocaleController.getString(R.string.Delete)));
         } else {
             actionModeViews.add(actionMode.addItemWithWidth(edit, R.drawable.msg_edit, dp(48), LocaleController.getString(R.string.Edit)));
@@ -20732,6 +20747,60 @@ public class ChatActivity extends BaseFragment implements
         addToSelectedMessages(messageObject, outside, true);
     }
 
+    // ULTIMATE: "Toplu seç" — select the newest 10 / 50 / 100 / 200 / 500 / all loaded messages
+    private void ultShowBulkSelect() {
+        if (getParentActivity() == null) return;
+        final int[] counts = {10, 50, 100, 200, 500, 0};
+        CharSequence[] labels = new CharSequence[counts.length];
+        for (int i = 0; i < counts.length; i++) {
+            labels[i] = counts[i] == 0 ? "Tamamı (yüklenmiş olanlar)" : "Son " + counts[i] + " mesaj";
+        }
+        new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle("Toplu seç")
+                .setItems(labels, (d, which) -> ultSelectNewest(counts[which]))
+                .show();
+    }
+
+    private void ultSelectNewest(int count) {
+        int want = count <= 0 ? ULT_MAX_SELECTED : Math.min(count, ULT_MAX_SELECTED);
+        // start from a clean selection so "Son 50" means exactly the newest 50
+        for (int i = 0; i < 2; i++) {
+            selectedMessagesIds[i].clear();
+            selectedMessagesCanCopyIds[i].clear();
+            selectedMessagesCanStarIds[i].clear();
+        }
+        cantDeleteMessagesCount = 0;
+        canEditMessagesCount = 0;
+        cantForwardMessagesCount = 0;
+        canForwardMessagesCount = 0;
+        cantSaveMessagesCount = 0;
+        canSaveMusicCount = 0;
+        canSaveDocumentsCount = 0;
+        ArrayList<MessageObject> pick = new ArrayList<>();
+        for (int a = 0; a < messages.size() && pick.size() < want; a++) {
+            MessageObject m = messages.get(a);
+            if (m == null || m.getId() <= 0 || m.isDateObject || m.type == MessageObject.TYPE_DATE
+                    || m.messageOwner instanceof TLRPC.TL_messageService || m.isSponsored()) {
+                continue;
+            }
+            if (threadMessageObjects != null && threadMessageObjects.contains(m)) continue;
+            pick.add(m);
+        }
+        int picked = pick.size();
+        for (int i = 0; i < picked; i++) {
+            // the action bar is refreshed once, with the last one
+            addToSelectedMessages(pick.get(i), false, i == picked - 1);
+        }
+        if (picked == 0) {
+            hideActionMode();
+        }
+        updateVisibleRows();
+        if (count > 0 && picked < count && getParentActivity() != null) {
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
+                    "Yüklenmiş " + picked + " mesaj seçildi. Daha fazlası için yukarı kaydırıp tekrar seç.").show();
+        }
+    }
+
     private void addToSelectedMessages(MessageObject messageObject, boolean outside, boolean last) {
         int prevCantForwardCount = cantForwardMessagesCount;
         if (messageObject != null) {
@@ -20799,7 +20868,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
             } else {
-                if (selectedMessagesIds[0].size() + selectedMessagesIds[1].size() >= 100) {
+                if (selectedMessagesIds[0].size() + selectedMessagesIds[1].size() >= ULT_MAX_SELECTED) {
                     if (selectedMessagesCountTextView != null) {
                         selectedMessagesCountTextView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                         AndroidUtilities.shakeView(selectedMessagesCountTextView);

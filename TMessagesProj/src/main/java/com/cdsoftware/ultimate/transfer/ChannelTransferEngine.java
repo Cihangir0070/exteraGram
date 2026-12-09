@@ -78,6 +78,12 @@ public final class ChannelTransferEngine {
         public boolean headings;
         /** Id of this source's "📁 Title" message in the target (0 = not sent yet). */
         public int headerMsgId;
+        /** At most this many messages of each kind, oldest first (0 = all). */
+        public int perKindLimit;
+        /** Messages of each kind already queued under {@link #perKindLimit}. */
+        public final Map<Kind, Integer> kindTaken = new HashMap<>();
+        /** Forum clone: only these source topics (empty = all). */
+        public final Set<Integer> onlyTopics = new HashSet<>();
         /** Forum clone state: source topic id → target topic id (0 = General). */
         public final Map<Integer, Integer> topicMap = new TreeMap<>();
         /** Forum clone state: source topic id → last processed message id. */
@@ -104,6 +110,11 @@ public final class ChannelTransferEngine {
             o.put("sourceTopic", sourceTopicId).put("cloneTopics", cloneTopics).put("skipSameName", skipSameName);
             o.put("batch", batch == null ? "" : batch);
             o.put("headings", headings).put("headerMsgId", headerMsgId);
+            o.put("perKindLimit", perKindLimit);
+            JSONObject taken = new JSONObject();
+            for (Map.Entry<Kind, Integer> e : kindTaken.entrySet()) taken.put(e.getKey().name(), e.getValue());
+            o.put("kindTaken", taken);
+            o.put("onlyTopics", new JSONArray(new ArrayList<>(onlyTopics)));
             o.put("keywords", new JSONArray(filter.keywords));
             o.put("extensions", new JSONArray(new ArrayList<>(filter.extensions)));
             JSONObject map = new JSONObject();
@@ -161,6 +172,13 @@ public final class ChannelTransferEngine {
             j.batch = o.optString("batch", "");
             j.headings = o.optBoolean("headings");
             j.headerMsgId = o.optInt("headerMsgId");
+            j.perKindLimit = o.optInt("perKindLimit");
+            JSONObject taken = o.optJSONObject("kindTaken");
+            if (taken != null) {
+                for (Kind k : Kind.values()) if (taken.has(k.name())) j.kindTaken.put(k, taken.optInt(k.name()));
+            }
+            JSONArray only = o.optJSONArray("onlyTopics");
+            if (only != null) for (int i = 0; i < only.length(); i++) j.onlyTopics.add(only.optInt(i));
             JSONArray kw = o.optJSONArray("keywords");
             if (kw != null) for (int i = 0; i < kw.length(); i++) j.filter.keywords.add(kw.optString(i));
             JSONArray ext = o.optJSONArray("extensions");
@@ -778,6 +796,11 @@ public final class ChannelTransferEngine {
                     if (sentNames.contains(msg.fileName)) continue; // same file name already sent
                     names.put(msg.id, msg.fileName);
                 }
+                if (j.perKindLimit > 0 && j.filter.matches(msg)) {
+                    int taken = j.kindTaken.getOrDefault(msg.kind, 0);
+                    if (taken >= j.perKindLimit) continue; // this kind already has its N
+                    j.kindTaken.put(msg.kind, taken + 1);
+                }
                 page.add(msg);
             }
             for (List<Integer> batch : TransferPlan.batches(page, j.filter, Collections.emptySet())) {
@@ -893,6 +916,7 @@ public final class ChannelTransferEngine {
         }
         for (TLRPC.TL_forumTopic t : srcTopics) {
             if (j.status != Status.RUNNING) return false;
+            if (!j.onlyTopics.isEmpty() && !j.onlyTopics.contains(t.id)) continue; // not selected
             if (j.topicMap.containsKey(t.id)) continue;
             int target;
             if (t.id == 1) {
@@ -929,6 +953,7 @@ public final class ChannelTransferEngine {
             if (j.status != Status.RUNNING) return false;
             final int srcTopic = e.getKey();
             final int dstTopic = e.getValue();
+            if (!j.onlyTopics.isEmpty() && !j.onlyTopics.contains(srcTopic)) continue; // not selected
             boolean done = stream(j, from, to, srcTopic, dstTopic, srcTopic == 1,
                     () -> j.topicLast.getOrDefault(srcTopic, 0), v -> j.topicLast.put(srcTopic, v));
             if (done) {
@@ -1027,6 +1052,24 @@ public final class ChannelTransferEngine {
             final String text = result;
             AndroidUtilities.runOnUIThread(() -> done.run(text));
         }, "UltimateTopicClean").start();
+    }
+
+    /** Loads the source forum's topics for the topic picker; result (null on error) on the UI thread. */
+    public void loadSourceTopics(Job j, Utilities.Callback<List<TLRPC.TL_forumTopic>> done) {
+        Job probe = new Job();
+        probe.account = j.account;
+        probe.status = Status.RUNNING;
+        new Thread(() -> {
+            List<TLRPC.TL_forumTopic> list = null;
+            try {
+                TLRPC.InputPeer from = MessagesController.getInstance(j.account).getInputPeer(j.sourceId);
+                list = loadTopics(probe, from);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            final List<TLRPC.TL_forumTopic> result = list;
+            AndroidUtilities.runOnUIThread(() -> done.run(result));
+        }, "UltimateTopicList").start();
     }
 
     /** Title used to match topics: case, extra spaces and emoji variation marks are ignored. */

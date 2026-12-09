@@ -40,6 +40,8 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         const val ID_SKIP_NAME = 16
         const val ID_HEADINGS = 17
         const val ID_CLEAN_TOPICS = 18
+        const val ID_LIMIT = 19
+        const val ID_PICK_TOPICS = 20
         const val MB = 1024L * 1024L
         val SIZE_CHOICES = longArrayOf(0, 1 * MB, 10 * MB, 50 * MB, 100 * MB, 500 * MB, 1024 * MB, 2048 * MB)
         val DURATION_CHOICES = intArrayOf(0, 30, 60, 5 * 60, 10 * 60, 30 * 60, 60 * 60, 2 * 60 * 60)
@@ -119,6 +121,10 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
                 subtext = "Kaynağın bütün konularını hedefte aynı adla oluşturur ve her konunun mesajlarını kendi konusuna aktarır",
                 searchable = false))
         }
+        if (j.cloneTopics) {
+            items.add(uButton(ID_PICK_TOPICS, "Klonlanacak konular", R.drawable.msg_topics,
+                value = if (j.onlyTopics.isEmpty()) "Tamamı" else "${j.onlyTopics.size} konu", searchable = false))
+        }
         if (!j.cloneTopics) {
             items.add(uButton(ID_SOURCE_TOPIC, "Kaynak konu", R.drawable.msg_topics,
                 value = if (j.sourceTopicId > 0) "Konu #${j.sourceTopicId}" else "Tamamı", searchable = false))
@@ -132,6 +138,8 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         ))
 
         items.add(UItem.asHeader("Aktarılacak türler"))
+        items.add(uButton(ID_LIMIT, "Her türden kaç mesaj", R.drawable.msg_forward, value = countLabel(j.perKindLimit),
+            subtext = "En eskiden başlayarak her türden (video, dosya, fotoğraf…) en fazla bu kadar", searchable = false))
         Kind.entries.forEachIndexed { i, k ->
             items.add(uCheck(ID_KIND_BASE + i, KIND_NAMES[k] ?: k.name, j.filter.kinds.contains(k), searchable = false))
         }
@@ -176,6 +184,15 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         val editable = group.none { it.status == Status.RUNNING }
         when {
             item.id == ID_STATUS -> showErrors()
+            item.id == ID_LIMIT && editable -> AlertDialog.Builder(parentActivity)
+                .setTitle("Her türden kaç mesaj")
+                .setItems(COUNT_CHOICES.map { countLabel(it) }.toTypedArray<CharSequence>()) { _, which ->
+                    val n = COUNT_CHOICES[which]
+                    each { m -> m.perKindLimit = n; m.kindTaken.clear() }
+                    save(j)
+                }
+                .show()
+            item.id == ID_PICK_TOPICS && editable -> pickTopics(j)
             item.id == ID_CLEAN_TOPICS && editable -> confirm("Boş tekrar konular silinsin mi?", "Hedefte aynı adı taşıyan konulardan, içinde hiç mesaj olmayan fazlalıklar silinir. Mesaj bulunan konulara ve bu aktarmanın kullandığı konulara dokunulmaz.") {
                 engine.cleanDuplicateTopics(j) { result ->
                     AlertDialog.Builder(parentActivity).setTitle("Temizlik").setMessage(result).setPositiveButton("Tamam", null).show()
@@ -211,6 +228,7 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
                 j.sent = 0
                 j.skipped = 0
                 j.topicLast.clear()
+                j.kindTaken.clear()
                 j.headerMsgId = 0 // a fresh "📁 Title" message before the re-sent content
                 engine.pause(j)
             }
@@ -255,6 +273,55 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
             if (!f.note.isNullOrBlank()) lines.add("ℹ️ $who${f.note}")
         }
         return if (lines.isEmpty()) null else lines.joinToString("\n\n")
+    }
+
+    /** Topic picker for forum clone: quick "first N / all" or one by one. */
+    private fun pickTopics(j: ChannelTransferEngine.Job) {
+        val progress = AlertDialog(parentActivity, AlertDialog.ALERT_TYPE_SPINNER)
+        progress.show()
+        engine.loadSourceTopics(j) { topics ->
+            try { progress.dismiss() } catch (_: Throwable) {}
+            if (topics == null || topics.isEmpty()) {
+                AlertDialog.Builder(parentActivity).setTitle("Konular").setMessage("Kaynağın konuları alınamadı.")
+                    .setPositiveButton("Tamam", null).show()
+                return@loadSourceTopics
+            }
+            // oldest topic first, the order they were opened in
+            val list = topics.sortedBy { it.id }
+            val quick = COUNT_CHOICES.map { if (it == 0) "Tamamı (${list.size})" else "İlk $it konu" } + "Tek tek seç…"
+            AlertDialog.Builder(parentActivity)
+                .setTitle("Klonlanacak konular")
+                .setItems(quick.toTypedArray<CharSequence>()) { _, which ->
+                    if (which < COUNT_CHOICES.size) {
+                        val n = COUNT_CHOICES[which]
+                        val chosen = if (n == 0) emptySet() else list.take(n).map { it.id }.toSet()
+                        applyTopics(j, chosen)
+                    } else {
+                        pickTopicsOneByOne(j, list)
+                    }
+                }
+                .show()
+        }
+    }
+
+    private fun pickTopicsOneByOne(j: ChannelTransferEngine.Job, list: List<org.telegram.tgnet.TLRPC.TL_forumTopic>) {
+        val names = list.map { it.title ?: "#${it.id}" }.toTypedArray<CharSequence>()
+        val checked = BooleanArray(list.size) { j.onlyTopics.isEmpty() || j.onlyTopics.contains(list[it].id) }
+        android.app.AlertDialog.Builder(parentActivity)
+            .setTitle("Konuları seç")
+            .setMultiChoiceItems(names, checked) { _, i, on -> checked[i] = on }
+            .setPositiveButton("Tamam") { _, _ ->
+                val chosen = list.filterIndexed { i, _ -> checked[i] }.map { it.id }.toSet()
+                applyTopics(j, if (chosen.size == list.size) emptySet() else chosen)
+            }
+            .setNegativeButton("Vazgeç", null)
+            .show()
+    }
+
+    private fun applyTopics(j: ChannelTransferEngine.Job, chosen: Set<Int>) {
+        j.onlyTopics.clear()
+        j.onlyTopics.addAll(chosen)
+        save(j)
     }
 
     /** Which source topic goes to which target topic — to check where messages land. */

@@ -209,6 +209,7 @@ class DownloadJobActivity(private val jobId: String) : BasePreferencesActivity()
         const val ID_DATE = 3
         const val ID_DELETE = 4
         const val ID_FORGET = 5
+        const val ID_LIMIT = 6
         const val ID_KIND_BASE = 100
         val KIND_NAMES = mapOf(Kind.PHOTO to "Fotoğraflar", Kind.VIDEO to "Videolar", Kind.DOCUMENT to "Dosyalar", Kind.AUDIO to "Müzikler")
         val DATE_CHOICES = intArrayOf(0, 1, 7, 30, 90, 365)
@@ -252,6 +253,7 @@ class DownloadJobActivity(private val jobId: String) : BasePreferencesActivity()
             items.add(uCheck(ID_KIND_BASE + i, KIND_NAMES[k] ?: k.name, j.kinds.contains(k), searchable = false))
         }
         items.add(uButton(ID_DATE, "Tarih", R.drawable.msg_calendar2, value = dateText(j.fromDate), searchable = false))
+        items.add(uButton(ID_LIMIT, "Her türden kaç dosya", R.drawable.msg_download, value = countLabel(j.perKindLimit), searchable = false))
         items.add(UItem.asShadow())
         if (downloadSkipDuplicates) {
             items.add(uButton(ID_FORGET, "Kayıt geçmişini sıfırla", R.drawable.msg_reset, searchable = false))
@@ -283,6 +285,13 @@ class DownloadJobActivity(private val jobId: String) : BasePreferencesActivity()
                 .setItems(DATE_CHOICES.map { if (it == 0) "Hepsi" else "Son $it gün" }.toTypedArray<CharSequence>()) { _, which ->
                     val days = DATE_CHOICES[which]
                     j.fromDate = if (days == 0) 0 else (System.currentTimeMillis() / 1000 - days * 86400L).toInt()
+                    center.resetProgress(j)
+                }
+                .show()
+            item.id == ID_LIMIT && editable -> AlertDialog.Builder(parentActivity)
+                .setTitle("Her türden kaç dosya (en yeniler)")
+                .setItems(COUNT_CHOICES.map { countLabel(it) }.toTypedArray<CharSequence>()) { _, which ->
+                    j.perKindLimit = COUNT_CHOICES[which]
                     center.resetProgress(j)
                 }
                 .show()

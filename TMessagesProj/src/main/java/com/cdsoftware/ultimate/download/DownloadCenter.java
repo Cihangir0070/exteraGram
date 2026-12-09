@@ -77,6 +77,10 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
         public EnumSet<Kind> kinds = EnumSet.allOf(Kind.class);
         public int fromDate;
         public final Map<Kind, Integer> cursors = new HashMap<>();
+        /** At most this many files of each kind, newest first (0 = all). */
+        public int perKindLimit;
+        /** Files of each kind already handed to the downloader under {@link #perKindLimit}. */
+        public final Map<Kind, Integer> taken = new HashMap<>();
         public int saved;
         public int failed;
         public volatile Status status = Status.PAUSED;
@@ -96,6 +100,10 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
             JSONObject c = new JSONObject();
             for (Map.Entry<Kind, Integer> e : cursors.entrySet()) c.put(e.getKey().name(), e.getValue());
             o.put("cursors", c);
+            o.put("perKindLimit", perKindLimit);
+            JSONObject t = new JSONObject();
+            for (Map.Entry<Kind, Integer> e : taken.entrySet()) t.put(e.getKey().name(), e.getValue());
+            o.put("taken", t);
             return o;
         }
 
@@ -105,6 +113,11 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
             j.account = o.optInt("account");
             j.dialogId = o.optLong("dialog");
             j.fromDate = o.optInt("fromDate");
+            j.perKindLimit = o.optInt("perKindLimit");
+            JSONObject t = o.optJSONObject("taken");
+            if (t != null) {
+                for (Kind x : Kind.values()) if (t.has(x.name())) j.taken.put(x, t.optInt(x.name()));
+            }
             j.saved = o.optInt("saved");
             j.failed = o.optInt("failed");
             try {
@@ -206,6 +219,7 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
     /** Settings changed: forget progress so the new filters apply from the newest message. */
     public synchronized void resetProgress(Job j) {
         j.cursors.clear();
+        j.taken.clear();
         j.saved = 0;
         j.failed = 0;
         j.error = null;
@@ -284,12 +298,22 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
                         if (done != null && done.contains(Integer.toString(m.id))) continue;
                         todo.add(m);
                     }
+                    boolean limitReached = false;
+                    if (j.perKindLimit > 0) {
+                        int room = j.perKindLimit - j.taken.getOrDefault(kind, 0);
+                        if (todo.size() >= room) {
+                            todo = new ArrayList<>(todo.subList(0, Math.max(0, room)));
+                            limitReached = true;
+                        }
+                    }
                     if (!processPage(j, kind, todo)) return; // paused or removed: keep the cursor
                     if (j.status != Status.RUNNING) return;
                     synchronized (this) {
-                        j.cursors.put(kind, DownloadPlan.advance(cursor, pageMin));
+                        if (j.perKindLimit > 0) j.taken.put(kind, j.taken.getOrDefault(kind, 0) + todo.size());
+                        j.cursors.put(kind, limitReached ? -1 : DownloadPlan.advance(cursor, pageMin));
                         save();
                     }
+                    if (limitReached) break; // the newest N of this kind are done
                 }
                 if (j.status != Status.RUNNING) return;
             }
