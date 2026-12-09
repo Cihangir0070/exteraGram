@@ -377,18 +377,37 @@ public final class ChannelTransferEngine {
         return -1;
     }
 
+    /**
+     * Id of the message (or new forum topic) a request created. The updates are read
+     * before they are handed to processUpdates, which consumes the id updates.
+     */
     private static int sentId(int account, TLObject response) {
         if (response instanceof TLRPC.TL_updateShortSentMessage) {
             return ((TLRPC.TL_updateShortSentMessage) response).id;
         }
-        if (response instanceof TLRPC.Updates) {
-            TLRPC.Updates u = (TLRPC.Updates) response;
-            MessagesController.getInstance(account).processUpdates(u, false);
-            for (TLRPC.Update up : u.updates) {
-                if (up instanceof TL_update.TL_updateMessageID) return ((TL_update.TL_updateMessageID) up).id;
+        if (!(response instanceof TLRPC.Updates)) return -1;
+        TLRPC.Updates u = (TLRPC.Updates) response;
+        int id = -1;
+        for (TLRPC.Update up : new ArrayList<>(u.updates)) {
+            if (up instanceof TL_update.TL_updateMessageID) {
+                id = ((TL_update.TL_updateMessageID) up).id;
+                break;
             }
         }
-        return -1;
+        if (id <= 0) {
+            // fallback: the new message itself (for a topic, its "topic created" service message)
+            for (TLRPC.Update up : new ArrayList<>(u.updates)) {
+                TLRPC.Message m = null;
+                if (up instanceof TL_update.TL_updateNewChannelMessage) m = ((TL_update.TL_updateNewChannelMessage) up).message;
+                else if (up instanceof TL_update.TL_updateNewMessage) m = ((TL_update.TL_updateNewMessage) up).message;
+                if (m != null && m.id > 0) {
+                    id = m.id;
+                    if (m.action instanceof TLRPC.TL_messageActionTopicCreate) break;
+                }
+            }
+        }
+        MessagesController.getInstance(account).processUpdates(u, false);
+        return id;
     }
 
     /**
@@ -937,13 +956,8 @@ public final class ChannelTransferEngine {
                         : "Konu oluşturulamadı (" + req.title + "): " + r.error);
                 return -1;
             }
-            if (r.response instanceof TLRPC.Updates) {
-                TLRPC.Updates u = (TLRPC.Updates) r.response;
-                MessagesController.getInstance(j.account).processUpdates(u, false);
-                for (TLRPC.Update up : u.updates) {
-                    if (up instanceof TL_update.TL_updateMessageID) return ((TL_update.TL_updateMessageID) up).id;
-                }
-            }
+            int id = sentId(j.account, r.response);
+            if (id > 0) return id;
             fail(j, "Konu oluşturuldu ama numarası alınamadı (" + req.title + ").");
             return -1;
         }
