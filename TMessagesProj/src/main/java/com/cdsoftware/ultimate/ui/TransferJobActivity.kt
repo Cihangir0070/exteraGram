@@ -39,6 +39,7 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         const val ID_EXTENSIONS = 15
         const val ID_SKIP_NAME = 16
         const val ID_HEADINGS = 17
+        const val ID_CLEAN_TOPICS = 18
         const val MB = 1024L * 1024L
         val SIZE_CHOICES = longArrayOf(0, 1 * MB, 10 * MB, 50 * MB, 100 * MB, 500 * MB, 1024 * MB, 2048 * MB)
         val DURATION_CHOICES = intArrayOf(0, 30, 60, 5 * 60, 10 * 60, 30 * 60, 60 * 60, 2 * 60 * 60)
@@ -123,6 +124,7 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
                 value = if (j.sourceTopicId > 0) "Konu #${j.sourceTopicId}" else "Tamamı", searchable = false))
         } else if (j.topicMap.isNotEmpty()) {
             items.add(uButton(ID_STATUS, "${j.topicMap.size} konu eşlendi", R.drawable.msg_topics, searchable = false))
+            items.add(uButton(ID_CLEAN_TOPICS, "Boş tekrar konuları sil", R.drawable.msg_clear, subtext = "Hedefte aynı adla birden fazla açılmış, içi boş konuları siler", searchable = false))
         }
         items.add(UItem.asShadow(
             if (j.cloneTopics) "Hedef, konuları açık bir grup olmalı ve sende konu açma yetkisi olmalı. Aynı adlı konu hedefte zaten varsa yenisi açılmaz, mevcut konu kullanılır."
@@ -174,6 +176,11 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         val editable = group.none { it.status == Status.RUNNING }
         when {
             item.id == ID_STATUS -> showErrors()
+            item.id == ID_CLEAN_TOPICS && editable -> confirm("Boş tekrar konular silinsin mi?", "Hedefte aynı adı taşıyan konulardan, içinde hiç mesaj olmayan fazlalıklar silinir. Mesaj bulunan konulara ve bu aktarmanın kullandığı konulara dokunulmaz.") {
+                engine.cleanDuplicateTopics(j) { result ->
+                    AlertDialog.Builder(parentActivity).setTitle("Temizlik").setMessage(result).setPositiveButton("Tamam", null).show()
+                }
+            }
             item.id == ID_START -> if (!editable) each { engine.pause(it) } else engine.startGroup(j)
             item.id == ID_HEADINGS && editable -> toggleBooleanSettingAndRefresh(item) { v -> each { it.headings = v; engine.pause(it) } }
             item.id == ID_DROP_AUTHOR && editable -> toggleBooleanSettingAndRefresh(item) { v -> each { it.dropAuthor = v; engine.pause(it) } }

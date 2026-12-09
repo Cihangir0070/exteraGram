@@ -890,8 +890,76 @@ public final class ChannelTransferEngine {
         return true;
     }
 
+    /**
+     * Deletes empty duplicate topics in the clone target: topics with the same title
+     * where only the "topic created" message exists. The topic this job uses and every
+     * topic with real messages are kept. Runs in the background; the result text is
+     * passed to {@code done} on the UI thread.
+     */
+    public void cleanDuplicateTopics(Job j, Utilities.Callback<String> done) {
+        Job probe = new Job();
+        probe.account = j.account;
+        probe.status = Status.RUNNING; // loadTopics only runs while "running"
+        new Thread(() -> {
+            String result;
+            try {
+                MessagesController mc = MessagesController.getInstance(j.account);
+                TLRPC.InputPeer to = mc.getInputPeer(j.targetId);
+                List<TLRPC.TL_forumTopic> topics = loadTopics(probe, to);
+                if (topics == null) {
+                    result = "Konular alınamadı: " + (probe.error == null ? "bilinmiyor" : probe.error);
+                } else {
+                    Set<Integer> used;
+                    synchronized (this) {
+                        used = new HashSet<>(j.topicMap.values());
+                    }
+                    Map<String, List<TLRPC.TL_forumTopic>> byTitle = new HashMap<>();
+                    for (TLRPC.TL_forumTopic t : topics) {
+                        if (t.id == 1) continue; // General
+                        List<TLRPC.TL_forumTopic> list = byTitle.get(titleKey(t.title));
+                        if (list == null) byTitle.put(titleKey(t.title), list = new ArrayList<>());
+                        list.add(t);
+                    }
+                    int deleted = 0;
+                    for (List<TLRPC.TL_forumTopic> same : byTitle.values()) {
+                        if (same.size() < 2) continue;
+                        // keep: the one this job uses, else the oldest
+                        TLRPC.TL_forumTopic keep = null;
+                        for (TLRPC.TL_forumTopic t : same) if (used.contains(t.id)) keep = t;
+                        if (keep == null) {
+                            for (TLRPC.TL_forumTopic t : same) if (keep == null || t.id < keep.id) keep = t;
+                        }
+                        for (TLRPC.TL_forumTopic t : same) {
+                            if (t == keep || used.contains(t.id)) continue;
+                            if (t.top_message != t.id) continue; // has messages: never touched
+                            TL_forum.TL_messages_deleteTopicHistory del = new TL_forum.TL_messages_deleteTopicHistory();
+                            del.peer = to;
+                            del.top_msg_id = t.id;
+                            Result r = call(j.account, del);
+                            if (r.floodWait > 0) {
+                                sleep(Math.min(r.floodWait, 60) * 1000L);
+                                r = call(j.account, del);
+                            }
+                            if (r.error == null && r.floodWait == 0) deleted++;
+                            sleep(700);
+                        }
+                    }
+                    result = deleted == 0 ? "Silinecek boş tekrar konu bulunamadı."
+                            : deleted + " boş tekrar konu silindi.";
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+                result = "Temizlenemedi: " + e.getMessage();
+            }
+            final String text = result;
+            AndroidUtilities.runOnUIThread(() -> done.run(text));
+        }, "UltimateTopicClean").start();
+    }
+
+    /** Title used to match topics: case, extra spaces and emoji variation marks are ignored. */
     private static String titleKey(String title) {
-        return title == null ? "" : title.trim().toLowerCase(Locale.forLanguageTag("tr"));
+        if (title == null) return "";
+        return title.replace("\uFE0F", "").replaceAll("\\s+", " ").trim().toLowerCase(Locale.forLanguageTag("tr"));
     }
 
     /** All topics of a forum, paged; null if the job failed. */
@@ -958,6 +1026,16 @@ public final class ChannelTransferEngine {
             }
             int id = sentId(j.account, r.response);
             if (id > 0) return id;
+            // The topic exists now even if its id was not in the answer: look it up by
+            // title instead of failing (a retry would otherwise open the topic again).
+            sleep(2000);
+            List<TLRPC.TL_forumTopic> now = loadTopics(j, to);
+            if (now == null) return -1;
+            int found = -1;
+            for (TLRPC.TL_forumTopic t : now) {
+                if (titleKey(t.title).equals(titleKey(req.title)) && t.id > found) found = t.id;
+            }
+            if (found > 0) return found;
             fail(j, "Konu oluşturuldu ama numarası alınamadı (" + req.title + ").");
             return -1;
         }
