@@ -92,9 +92,11 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
             g.forEach { member ->
                 items.add(uButton(ID_STATUS, sourceTitle(member), R.drawable.msg_forward, subtext = statusText(member), searchable = false))
             }
+            errorNote(g)?.let { items.add(UItem.asShadow(it)) }
             items.add(UItem.asShadow("Hepsi aynı hedefe aynı anda aktarılır. Başlat/Duraklat, tür, filtre ve seçenekler gruptaki bütün kaynaklara birlikte uygulanır; kaynak konu ve forum klonlama her kaynak için ayrıdır."))
         } else {
             items.add(uButton(ID_STATUS, statusText(j), R.drawable.msg_info, searchable = false))
+            errorNote(g)?.let { items.add(UItem.asShadow(it)) }
         }
         items.add(
             uButton(
@@ -171,6 +173,7 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         val j = job ?: return
         val editable = group.none { it.status == Status.RUNNING }
         when {
+            item.id == ID_STATUS -> showErrors()
             item.id == ID_START -> if (!editable) each { engine.pause(it) } else engine.startGroup(j)
             item.id == ID_HEADINGS && editable -> toggleBooleanSettingAndRefresh(item) { v -> each { it.headings = v; engine.pause(it) } }
             item.id == ID_DROP_AUTHOR && editable -> toggleBooleanSettingAndRefresh(item) { v -> each { it.dropAuthor = v; engine.pause(it) } }
@@ -234,6 +237,27 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
             }
             !editable -> showRunningHint()
         }
+    }
+
+    /** Full error text of the failed jobs, shown wrapped under the status rows. */
+    private fun errorNote(g: List<ChannelTransferEngine.Job>): String? {
+        val failed = g.filter { it.status == Status.ERROR && !it.error.isNullOrBlank() }
+        if (failed.isEmpty()) return null
+        return failed.joinToString("\n\n") { f ->
+            (if (g.size > 1) "⚠️ ${sourceTitle(f)}: " else "⚠️ ") + f.error
+        }
+    }
+
+    private fun showErrors() {
+        val text = errorNote(group) ?: return
+        AlertDialog.Builder(parentActivity)
+            .setTitle("Hata ayrıntısı")
+            .setMessage(text)
+            .setPositiveButton("Kopyala") { _, _ ->
+                org.telegram.messenger.AndroidUtilities.addToClipboard(text)
+            }
+            .setNegativeButton("Kapat", null)
+            .show()
     }
 
     @Suppress("UNUSED_PARAMETER")

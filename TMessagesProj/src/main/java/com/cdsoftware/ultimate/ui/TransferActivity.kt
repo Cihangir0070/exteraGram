@@ -215,7 +215,7 @@ internal fun statusText(job: ChannelTransferEngine.Job): String {
         Status.RUNNING -> "Çalışıyor"
         Status.PAUSED -> "Duraklatıldı"
         Status.DONE -> "Bitti"
-        Status.ERROR -> "Hata: ${job.error ?: "bilinmiyor"}"
+        Status.ERROR -> "Hata (ayrıntı için dokun)"
         null -> ""
     }
     val skipped = if (job.skipped > 0) " · ${job.skipped} atlandı" else ""
