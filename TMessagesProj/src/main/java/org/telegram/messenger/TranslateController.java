@@ -1024,7 +1024,9 @@ public class TranslateController extends BaseController {
         final int unknownCount = translatableMessages.unknown.size();
         final int notTranslatableCount = translatableMessages.certainlyNotTranslatable.size();
         final int totalCount = translatableCount + unknownCount + notTranslatableCount;
-        final boolean autotranslation = isChatAutoTranslated(dialogId);
+        // ULTIMATE: with real-time translation on, chats that mix languages (e.g. Arabic
+        // posts with Turkish ones) also count, using the lenient auto-translate thresholds
+        final boolean autotranslation = isChatAutoTranslated(dialogId) || com.cdsoftware.ultimate.translate.AutoTranslate.isAuto(dialogId);
         if (
             totalCount >= (autotranslation ? REQUIRED_TOTAL_MESSAGES_CHECKED_AUTOTRANSLATE : REQUIRED_TOTAL_MESSAGES_CHECKED) &&
             (autotranslation ?
