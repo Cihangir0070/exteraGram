@@ -10,6 +10,7 @@ import android.view.View
 import com.cdsoftware.ultimate.config.autoTranslateIncoming
 import com.cdsoftware.ultimate.config.cleanTrackingParams
 import com.cdsoftware.ultimate.config.keepSelfDestructMedia
+import com.cdsoftware.ultimate.config.selfDestructToGallery
 import com.cdsoftware.ultimate.config.noAds
 import com.cdsoftware.ultimate.config.replyInTheirLanguage
 import com.cdsoftware.ultimate.config.unlockProtectedContent
@@ -69,7 +70,8 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         KEEP_SELF_DESTRUCT,
         UNLOCK_PROTECTED,
         AUTO_TRANSLATE,
-        REPLY_IN_THEIR_LANGUAGE
+        REPLY_IN_THEIR_LANGUAGE,
+        SELF_DESTRUCT_GALLERY
     }
 
     override fun getTitle(): String = "Montegram"
@@ -139,10 +141,13 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         items.add(
             uCheck(
                 Item.KEEP_SELF_DESTRUCT, "Tek seferlik ve süreli medyayı kaydet", keepSelfDestructMedia,
-                subtext = "Açtığın anda galeriye kopyalanır, ekran görüntüsü de alınabilir",
+                subtext = "Açtığın anda Kayıtlı Mesajlar'a kaydedilir (gönderen ve tarihle), ekran görüntüsü de alınabilir",
                 icon = R.drawable.msg_gallery,
             )
         )
+        if (keepSelfDestructMedia) {
+            items.add(uCheck(Item.SELF_DESTRUCT_GALLERY, "Galeriye de kaydet", selfDestructToGallery))
+        }
         items.add(
             uCheck(
                 Item.UNLOCK_PROTECTED, "Korumalı içeriği aç", unlockProtectedContent,
@@ -258,9 +263,9 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             Item.FILTERS -> presentFragment(MessageFiltersActivity())
             Item.NO_ADS -> toggleBooleanSettingAndRefresh(item) { noAds = it }
             Item.KEEP_SELF_DESTRUCT -> toggleWithConsent(item, keepSelfDestructMedia, "Süreli medyayı kaydet",
-                "Tek seferlik ya da süreli gönderilen fotoğraf ve videolar, açtığın anda galerine kopyalanır ve " +
+                "Tek seferlik ya da süreli gönderilen fotoğraf ve videolar, açtığın anda Kayıtlı Mesajlar'a kaydedilir ve " +
                     "ekran görüntüsü engeli kalkar. Karşı taraf bundan haberdar olmaz; o kişinin göndermeyi neden " +
-                    "süreli seçtiğini unutma. Değişiklik uygulama yeniden açılınca tam olarak uygulanır.") { keepSelfDestructMedia = it }
+                    "süreli seçtiğini unutma. Değişiklik uygulama yeniden açılınca tam olarak uygulanır.") { keepSelfDestructMedia = it; listView.adapter.update(true) }
             Item.UNLOCK_PROTECTED -> toggleWithConsent(item, unlockProtectedContent, "Korumalı içeriği aç",
                 "Sahibinin kaydetmeyi kapattığı kanal, grup, mesaj ve hikâyeleri kaydedebilir, kopyalayabilir ve ekran " +
                     "görüntüsünü alabilirsin. Bu, Telegram kurallarına aykırıdır; hesabın için düşük de olsa risk taşır.") { unlockProtectedContent = it }
@@ -269,6 +274,7 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
                 listView.adapter.update(true)
             }
             Item.REPLY_IN_THEIR_LANGUAGE -> toggleBooleanSettingAndRefresh(item) { replyInTheirLanguage = it }
+            Item.SELF_DESTRUCT_GALLERY -> toggleBooleanSettingAndRefresh(item) { selfDestructToGallery = it }
         }
     }
 

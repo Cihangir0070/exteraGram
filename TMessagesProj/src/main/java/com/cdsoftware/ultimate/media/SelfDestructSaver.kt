@@ -8,6 +8,12 @@ package com.cdsoftware.ultimate.media
 import android.content.Context
 import android.widget.Toast
 import com.cdsoftware.ultimate.config.keepSelfDestructMedia
+import com.cdsoftware.ultimate.config.selfDestructToGallery
+import org.telegram.messenger.MessagesController
+import org.telegram.messenger.UserObject
+import org.telegram.messenger.Utilities
+import org.telegram.tgnet.ConnectionsManager
+import org.telegram.tgnet.TLRPC
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.FileLoader
 import org.telegram.messenger.FileLog
@@ -52,14 +58,66 @@ object SelfDestructSaver {
                 toast(context, "Kaydedilemedi: dosyanın şifresi çözülemedi")
                 return
             }
-            MediaController.saveFile(plain.absolutePath, context, if (isVideo) 1 else 0, null, null, { uri ->
-                if (plain != file) plain.delete()
-                if (uri != null) toast(context, "Süreli medya galeriye kaydedildi")
-                else toast(context, "Kaydedilemedi")
-            }, false)
+            val temp = plain != file
+            val toGallery = selfDestructToGallery
+            // 1) Saved Messages (always): upload the plain copy and send it to yourself
+            sendToSaved(account, message, plain, isVideo) { ok ->
+                if (!toGallery && temp) plain.delete()
+                toast(context, if (ok) "Tek seferlik medya Kayıtlı Mesajlar'a kaydedildi" else "Kayıtlı Mesajlar'a kaydedilemedi")
+            }
+            // 2) gallery too, if wanted
+            if (toGallery) {
+                MediaController.saveFile(plain.absolutePath, context, if (isVideo) 1 else 0, null, null, { uri ->
+                    if (uri == null) toast(context, "Galeriye kaydedilemedi")
+                    // the upload reads the file too: delete it a bit later
+                    if (temp) AndroidUtilities.runOnUIThread({ plain.delete() }, 120_000)
+                }, false)
+            }
         } catch (e: Throwable) {
             FileLog.e(e)
         }
+    }
+
+    /** Uploads the file and sends it to Saved Messages with who sent it and when. */
+    private fun sendToSaved(account: Int, message: MessageObject, file: File, isVideo: Boolean, done: (Boolean) -> Unit) {
+        val path = file.absolutePath
+        AndroidUtilities.runOnUIThread {
+            FileLoader.getInstance(account).uploadFile(path) { inputFile ->
+                if (inputFile == null) {
+                    done(false)
+                    return@uploadFile
+                }
+                val media: TLRPC.InputMedia = if (isVideo || message.document != null) {
+                    TLRPC.TL_inputMediaUploadedDocument().apply {
+                        this.file = inputFile
+                        val doc = message.document
+                        mime_type = doc?.mime_type?.takeIf { it.isNotEmpty() } ?: if (isVideo) "video/mp4" else "image/jpeg"
+                        if (doc != null) attributes.addAll(doc.attributes)
+                    }
+                } else {
+                    TLRPC.TL_inputMediaUploadedPhoto().apply { this.file = inputFile }
+                }
+                val req = TLRPC.TL_messages_sendMedia().apply {
+                    peer = TLRPC.TL_inputPeerSelf()
+                    this.media = media
+                    this.message = caption(account, message)
+                    random_id = Utilities.random.nextLong()
+                }
+                ConnectionsManager.getInstance(account).sendRequest(req) { res, err ->
+                    if (res is TLRPC.Updates) MessagesController.getInstance(account).processUpdates(res, false)
+                    AndroidUtilities.runOnUIThread { done(err == null && res != null) }
+                }
+            }
+        }
+    }
+
+    private fun caption(account: Int, message: MessageObject): String {
+        val mc = MessagesController.getInstance(account)
+        val sender = message.senderId
+        val name = if (sender > 0) mc.getUser(sender)?.let { UserObject.getUserName(it) }
+        else mc.getChat(-sender)?.title
+        val date = java.text.SimpleDateFormat("d.MM.yyyy HH:mm", java.util.Locale("tr")).format(java.util.Date(message.messageOwner.date * 1000L))
+        return "🔥 Tek seferlik medya" + (if (name.isNullOrEmpty()) "" else " · $name") + " · $date"
     }
 
     private fun findFile(account: Int, message: MessageObject): File? {
