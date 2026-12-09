@@ -211,6 +211,14 @@ public final class ChannelTransferEngine {
     }
 
     public synchronized Job create(int account, long sourceId, int sourceTopicId, long targetId, long topicId) {
+        // The same source → target pair again: reuse that transfer instead of a second
+        // one (two clones of one forum into one target each opened every topic).
+        for (Job other : jobs) {
+            if (other.account == account && other.sourceId == sourceId && other.sourceTopicId == sourceTopicId
+                    && other.targetId == targetId && other.topicId == topicId) {
+                return other;
+            }
+        }
         Job j = new Job();
         j.sourceTopicId = sourceTopicId;
         j.id = Long.toHexString(Utilities.random.nextLong());
@@ -821,10 +829,45 @@ public final class ChannelTransferEngine {
         }
         List<TLRPC.TL_forumTopic> srcTopics = loadTopics(j, from);
         if (srcTopics == null) return false;
+        // Only one transfer at a time may open topics in a target, and topics opened
+        // earlier are remembered even if the server does not list them yet — otherwise
+        // two runs could both decide a topic is missing and open it twice.
+        final String targetKey = j.account + "_" + j.targetId;
+        synchronized (topicLock(targetKey)) {
+            if (!mapTopics(j, to, srcTopics, targetKey)) return false;
+        }
+        return streamTopics(j, from, to, srcTopics);
+    }
+
+    private static final Map<String, Object> TOPIC_LOCKS = new HashMap<>();
+    /** target → (title key → topic id) of topics this app opened in this session. */
+    private static final Map<String, Map<String, Integer>> OPENED_TOPICS = new HashMap<>();
+
+    private static Object topicLock(String targetKey) {
+        synchronized (TOPIC_LOCKS) {
+            Object lock = TOPIC_LOCKS.get(targetKey);
+            if (lock == null) TOPIC_LOCKS.put(targetKey, lock = new Object());
+            return lock;
+        }
+    }
+
+    private boolean mapTopics(Job j, TLRPC.InputPeer to, List<TLRPC.TL_forumTopic> srcTopics, String targetKey) {
         List<TLRPC.TL_forumTopic> dstTopics = loadTopics(j, to);
         if (dstTopics == null) return false;
         Map<String, Integer> dstByTitle = new HashMap<>();
-        for (TLRPC.TL_forumTopic t : dstTopics) dstByTitle.put(titleKey(t.title), t.id);
+        // keep the oldest of same-named topics already in the target
+        for (TLRPC.TL_forumTopic t : dstTopics) {
+            Integer had = dstByTitle.get(titleKey(t.title));
+            if (had == null || t.id < had) dstByTitle.put(titleKey(t.title), t.id);
+        }
+        Map<String, Integer> opened;
+        synchronized (OPENED_TOPICS) {
+            opened = OPENED_TOPICS.get(targetKey);
+            if (opened == null) OPENED_TOPICS.put(targetKey, opened = new HashMap<>());
+            for (Map.Entry<String, Integer> e : opened.entrySet()) {
+                if (!dstByTitle.containsKey(e.getKey())) dstByTitle.put(e.getKey(), e.getValue());
+            }
+        }
         for (TLRPC.TL_forumTopic t : srcTopics) {
             if (j.status != Status.RUNNING) return false;
             if (j.topicMap.containsKey(t.id)) continue;
@@ -837,6 +880,9 @@ public final class ChannelTransferEngine {
                 target = createTopic(j, to, t);
                 if (target < 0) return false;
                 dstByTitle.put(titleKey(t.title), target);
+                synchronized (OPENED_TOPICS) {
+                    opened.put(titleKey(t.title), target);
+                }
                 sleep(PAUSE_BETWEEN_BATCHES_MS);
             }
             synchronized (this) {
@@ -845,6 +891,10 @@ public final class ChannelTransferEngine {
             }
             changed();
         }
+        return true;
+    }
+
+    private boolean streamTopics(Job j, TLRPC.InputPeer from, TLRPC.InputPeer to, List<TLRPC.TL_forumTopic> srcTopics) {
         // One topic's problem (deleted or closed topic, a refused message…) no longer
         // stops the whole clone: that topic is noted and the next one starts by itself.
         Map<Integer, String> titles = new HashMap<>();
