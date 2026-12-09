@@ -84,6 +84,9 @@ public final class ChannelTransferEngine {
         public final Map<Kind, Integer> kindTaken = new HashMap<>();
         /** Forum clone: only these source topics (empty = all). */
         public final Set<Integer> onlyTopics = new HashSet<>();
+        /** Source topic titles and colours of the current run (to find or reopen a target topic). */
+        final transient Map<Integer, String> srcTitles = new HashMap<>();
+        final transient Map<Integer, Integer> srcColours = new HashMap<>();
         /** Forum clone state: source topic id → target topic id (0 = General). */
         public final Map<Integer, Integer> topicMap = new TreeMap<>();
         /** Forum clone state: source topic id → last processed message id. */
@@ -592,22 +595,22 @@ public final class ChannelTransferEngine {
      *
      * @return false if the job must stop
      */
-    private boolean forwardOrSkip(Job j, TLRPC.InputPeer from, TLRPC.InputPeer to, List<Integer> ids, int topic) {
+    /** @return FWD_OK, FWD_STOP or FWD_MISPLACED */
+    private int forwardOrSkip(Job j, TLRPC.InputPeer from, TLRPC.InputPeer to, List<Integer> ids, int topic) {
         int res = forward(j, from, to, ids, topic);
-        if (res == FWD_OK) return true;
-        if (res == FWD_STOP) return false;
+        if (res == FWD_OK || res == FWD_STOP || res == FWD_MISPLACED) return res;
         if (ids.size() == 1) {
             synchronized (this) {
                 j.skipped++;
                 save();
             }
             changed();
-            return true;
+            return FWD_OK;
         }
         for (Integer id : ids) {
-            if (j.status != Status.RUNNING) return false;
+            if (j.status != Status.RUNNING) return FWD_STOP;
             int one = forward(j, from, to, Collections.singletonList(id), topic);
-            if (one == FWD_STOP) return false;
+            if (one == FWD_STOP || one == FWD_MISPLACED) return one;
             if (one == FWD_SKIP) {
                 synchronized (this) {
                     j.skipped++;
@@ -617,10 +620,10 @@ public final class ChannelTransferEngine {
             }
             sleep(PAUSE_BETWEEN_BATCHES_MS / 3);
         }
-        return true;
+        return FWD_OK;
     }
 
-    private static final int FWD_OK = 0, FWD_STOP = 1, FWD_SKIP = 2;
+    private static final int FWD_OK = 0, FWD_STOP = 1, FWD_SKIP = 2, FWD_MISPLACED = 3;
 
     /**
      * Personal archive copy of a batch: each message is downloaded and sent again,
@@ -722,8 +725,15 @@ public final class ChannelTransferEngine {
                 }
                 return FWD_STOP;
             }
+            // Did the copies really land in the topic? If not (they went to General),
+            // remove them again and let the caller fix the topic.
+            List<Integer> misplaced = topic != 0 ? misplacedIds(r.response, topic) : Collections.emptyList();
             if (r.response instanceof TLRPC.Updates) {
                 MessagesController.getInstance(j.account).processUpdates((TLRPC.Updates) r.response, false);
+            }
+            if (!misplaced.isEmpty()) {
+                deleteOwn(j, misplaced);
+                return FWD_MISPLACED;
             }
             synchronized (this) {
                 j.sent += ids.size();
@@ -733,6 +743,63 @@ public final class ChannelTransferEngine {
             return FWD_OK;
         }
         return FWD_STOP;
+    }
+
+    /** Ids of new messages in the answer that are not in {@code topic}. */
+    private static List<Integer> misplacedIds(TLObject response, int topic) {
+        List<Integer> out = new ArrayList<>();
+        if (!(response instanceof TLRPC.Updates)) return out;
+        for (TLRPC.Update up : new ArrayList<>(((TLRPC.Updates) response).updates)) {
+            if (!(up instanceof TL_update.TL_updateNewChannelMessage)) continue;
+            TLRPC.Message m = ((TL_update.TL_updateNewChannelMessage) up).message;
+            if (m == null || m.id <= 0 || m instanceof TLRPC.TL_messageService) continue;
+            TLRPC.MessageReplyHeader rt = m.reply_to;
+            int inTopic = 0;
+            if (rt != null && rt.forum_topic) inTopic = rt.reply_to_top_id != 0 ? rt.reply_to_top_id : rt.reply_to_msg_id;
+            if (inTopic != topic) out.add(m.id);
+        }
+        return out;
+    }
+
+    /** Deletes messages this job just sent to the target (best effort). */
+    private void deleteOwn(Job j, List<Integer> ids) {
+        if (j.targetId >= 0 || ids.isEmpty()) return;
+        TLRPC.TL_channels_deleteMessages del = new TLRPC.TL_channels_deleteMessages();
+        del.channel = MessagesController.getInstance(j.account).getInputChannel(-j.targetId);
+        del.id.addAll(ids);
+        Result r = call(j.account, del);
+        if (r.error != null) FileLog.e("transfer: could not remove misplaced messages: " + r.error);
+    }
+
+    /**
+     * The target topic of {@code srcTopic} did not take messages: find the topic with
+     * that title again (or open it) and remember it. Returns its id or -1 (job failed).
+     */
+    private int remapTopic(Job j, TLRPC.InputPeer to, int srcTopic, int badTopic) {
+        String title = j.srcTitles.get(srcTopic);
+        if (title == null) title = "Konu " + srcTopic;
+        List<TLRPC.TL_forumTopic> now = loadTopics(j, to);
+        if (now == null) return -1;
+        int found = -1;
+        for (TLRPC.TL_forumTopic t : now) {
+            if (t.id == badTopic || t.id == 1 || t.closed) continue;
+            if (titleKey(t.title).equals(titleKey(title)) && (found < 0 || t.id < found)) found = t.id;
+        }
+        if (found < 0) {
+            TLRPC.TL_forumTopic src = new TLRPC.TL_forumTopic();
+            src.id = srcTopic;
+            src.title = title;
+            Integer colour = j.srcColours.get(srcTopic);
+            src.icon_color = colour == null ? 0x6FB9F0 : colour;
+            found = createTopic(j, to, src);
+            if (found < 0) return -1;
+        }
+        synchronized (this) {
+            j.topicMap.put(srcTopic, found);
+            save();
+        }
+        changed();
+        return found;
     }
 
     private interface IntGetter { int get(); }
@@ -745,9 +812,10 @@ public final class ChannelTransferEngine {
      *
      * @return true when the stream is complete, false if the job stopped
      */
-    private boolean stream(Job j, TLRPC.InputPeer from, TLRPC.InputPeer to, int srcTopic, int dstTopic,
+    private boolean stream(Job j, TLRPC.InputPeer from, TLRPC.InputPeer to, int srcTopic, int dstTopicStart,
                            boolean generalOnly, IntGetter last, IntSetter setLast) {
         MessagesController mc = MessagesController.getInstance(j.account);
+        int dstTopic = dstTopicStart;
         Set<String> sentNames = j.skipSameName ? sentNames(j) : null;
         while (j.status == Status.RUNNING) {
             int lastId = last.get();
@@ -807,7 +875,22 @@ public final class ChannelTransferEngine {
                 if (j.status != Status.RUNNING) return false;
                 if (j.archiveCopy) {
                     if (!copyBatch(j, rawById, to, batch, dstTopic)) return false;
-                } else if (!forwardOrSkip(j, from, to, batch, dstTopic)) return false;
+                } else {
+                    int fr = forwardOrSkip(j, from, to, batch, dstTopic);
+                    if (fr == FWD_MISPLACED && srcTopic > 1) {
+                        // landed in General: they were removed again; find/reopen the topic, retry once
+                        int fixed = remapTopic(j, to, srcTopic, dstTopic);
+                        if (fixed < 0) return false;
+                        dstTopic = fixed;
+                        fr = forwardOrSkip(j, from, to, batch, dstTopic);
+                    }
+                    if (fr == FWD_MISPLACED) {
+                        fail(j, "Mesajlar hedef konuya değil Genel'e düştü, aktarma durduruldu ve Genel'e düşenler silindi. "
+                                + "Kaynak konu #" + srcTopic + " → hedef konu #" + dstTopic + ". Bu yazıyı kopyalayıp gönder.");
+                        return false;
+                    }
+                    if (fr == FWD_STOP) return false;
+                }
                 synchronized (this) {
                     setLast.set(Math.max(last.get(), Collections.max(batch)));
                     save();
@@ -852,6 +935,10 @@ public final class ChannelTransferEngine {
         }
         List<TLRPC.TL_forumTopic> srcTopics = loadTopics(j, from);
         if (srcTopics == null) return false;
+        for (TLRPC.TL_forumTopic t : srcTopics) {
+            j.srcTitles.put(t.id, t.title);
+            j.srcColours.put(t.id, t.icon_color);
+        }
         // Only one transfer at a time may open topics in a target, and topics opened
         // earlier are remembered even if the server does not list them yet — otherwise
         // two runs could both decide a topic is missing and open it twice.
@@ -1111,7 +1198,8 @@ public final class ChannelTransferEngine {
                     added++;
                 }
             }
-            if (added == 0 || res.topics.size() < req.limit || lastTopic == null) break;
+            // the server may return fewer than asked while more exist: go on until the count is reached
+            if (added == 0 || lastTopic == null || (res.count > 0 && out.size() >= res.count)) break;
             offsetTopic = lastTopic.id;
             offsetId = lastTopic.top_message;
             offsetDate = 0;
