@@ -212,9 +212,9 @@ class TransferActivity : BasePreferencesActivity(), NotificationCenter.Notificat
 
 internal fun statusText(job: ChannelTransferEngine.Job): String {
     val state = when (job.status) {
-        Status.RUNNING -> "Çalışıyor"
+        Status.RUNNING -> if (job.note.isNullOrBlank()) "Çalışıyor" else "Bekliyor"
         Status.PAUSED -> "Duraklatıldı"
-        Status.DONE -> "Bitti"
+        Status.DONE -> if (job.note.isNullOrBlank()) "Bitti" else "Bitti (ayrıntı için dokun)"
         Status.ERROR -> "Hata (ayrıntı için dokun)"
         null -> ""
     }

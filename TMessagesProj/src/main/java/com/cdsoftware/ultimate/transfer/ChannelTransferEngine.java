@@ -86,13 +86,15 @@ public final class ChannelTransferEngine {
         /** Set while running: the source is protected, so messages are copied, not forwarded. */
         transient volatile boolean archiveCopy;
         public String error;
+        /** Information that is not an error: a long flood wait, topics that were skipped. */
+        public String note;
 
         JSONObject toJson() throws Exception {
             JSONObject o = new JSONObject();
             o.put("id", id).put("account", account).put("source", sourceId).put("target", targetId)
                     .put("topic", topicId).put("dropAuthor", dropAuthor).put("silent", silent)
                     .put("lastId", lastId).put("sent", sent).put("skipped", skipped).put("status", status.name())
-                    .put("error", error == null ? "" : error)
+                    .put("error", error == null ? "" : error).put("note", note == null ? "" : note)
                     .put("minSize", filter.minSize).put("maxSize", filter.maxSize)
                     .put("minDuration", filter.minDuration).put("maxDuration", filter.maxDuration)
                     .put("fromDate", filter.fromDate).put("toDate", filter.toDate);
@@ -134,6 +136,8 @@ public final class ChannelTransferEngine {
             if (j.status == Status.RUNNING) j.status = Status.PAUSED;
             j.error = o.optString("error", "");
             if (j.error.isEmpty()) j.error = null;
+            j.note = o.optString("note", "");
+            if (j.note.isEmpty()) j.note = null;
             j.filter.minSize = o.optLong("minSize");
             j.filter.maxSize = o.optLong("maxSize");
             j.filter.minDuration = o.optInt("minDuration");
@@ -264,6 +268,7 @@ public final class ChannelTransferEngine {
         if (j.status == Status.RUNNING) return;
         j.status = Status.RUNNING;
         j.error = null;
+        j.note = null;
         save();
         changed();
         Thread t = new Thread(() -> run(j), "UltimateTransfer");
@@ -618,12 +623,27 @@ public final class ChannelTransferEngine {
                 || error.contains("MESSAGE_EMPTY") || error.contains("GROUPED_MEDIA_INVALID");
     }
 
+    /**
+     * Waits out a flood wait. Long waits no longer stop the job: the status shows
+     * when it continues, and it continues by itself (Duraklat still works).
+     */
     private boolean floodSleep(Job j, int seconds) {
-        if (seconds > MAX_FLOOD_SLEEP_SEC) {
-            fail(j, "Telegram " + (seconds / 60) + " dakika beklemeni istiyor. Sonra Devam et'e bas.");
-            return false;
+        if (seconds <= MAX_FLOOD_SLEEP_SEC) {
+            sleep(seconds * 1000L);
+            return j.status == Status.RUNNING;
         }
-        sleep(seconds * 1000L);
+        long until = System.currentTimeMillis() + seconds * 1000L;
+        synchronized (this) {
+            j.note = "Telegram " + Math.max(1, Math.round(seconds / 60f)) + " dakika bekletiyor; süre bitince kendiliğinden devam edecek.";
+            save();
+        }
+        changed();
+        while (j.status == Status.RUNNING && System.currentTimeMillis() < until) sleep(5000);
+        synchronized (this) {
+            j.note = null;
+            save();
+        }
+        changed();
         return j.status == Status.RUNNING;
     }
 
@@ -806,13 +826,47 @@ public final class ChannelTransferEngine {
             }
             changed();
         }
+        // One topic's problem (deleted or closed topic, a refused message…) no longer
+        // stops the whole clone: that topic is noted and the next one starts by itself.
+        Map<Integer, String> titles = new HashMap<>();
+        for (TLRPC.TL_forumTopic t : srcTopics) titles.put(t.id, t.title);
+        List<String> skippedTopics = new ArrayList<>();
+        String lastError = null;
+        int sameErrorInARow = 0;
         for (Map.Entry<Integer, Integer> e : new TreeMap<>(j.topicMap).entrySet()) {
             if (j.status != Status.RUNNING) return false;
             final int srcTopic = e.getKey();
             final int dstTopic = e.getValue();
             boolean done = stream(j, from, to, srcTopic, dstTopic, srcTopic == 1,
                     () -> j.topicLast.getOrDefault(srcTopic, 0), v -> j.topicLast.put(srcTopic, v));
-            if (!done) return false;
+            if (done) {
+                sameErrorInARow = 0;
+                continue;
+            }
+            if (j.status != Status.ERROR) return false; // paused by the user
+            String err = j.error == null ? "bilinmiyor" : j.error;
+            sameErrorInARow = err.equals(lastError) ? sameErrorInARow + 1 : 1;
+            lastError = err;
+            if (sameErrorInARow >= 3) {
+                // the same error on three topics in a row is not about one topic: stop
+                return false;
+            }
+            String title = titles.get(srcTopic);
+            skippedTopics.add((title == null ? "Konu " + srcTopic : title) + ": " + err);
+            synchronized (this) {
+                j.status = Status.RUNNING;
+                j.error = null;
+                save();
+            }
+            changed();
+            TransferService.ensureRunning();
+        }
+        if (!skippedTopics.isEmpty()) {
+            synchronized (this) {
+                j.note = skippedTopics.size() + " konu tamamlanamadı (Başlat'a basınca yeniden denenir):\n• "
+                        + android.text.TextUtils.join("\n• ", skippedTopics);
+                save();
+            }
         }
         return true;
     }

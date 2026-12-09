@@ -241,17 +241,19 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
 
     /** Full error text of the failed jobs, shown wrapped under the status rows. */
     private fun errorNote(g: List<ChannelTransferEngine.Job>): String? {
-        val failed = g.filter { it.status == Status.ERROR && !it.error.isNullOrBlank() }
-        if (failed.isEmpty()) return null
-        return failed.joinToString("\n\n") { f ->
-            (if (g.size > 1) "⚠️ ${sourceTitle(f)}: " else "⚠️ ") + f.error
+        val lines = ArrayList<String>()
+        for (f in g) {
+            val who = if (g.size > 1) "${sourceTitle(f)}: " else ""
+            if (f.status == Status.ERROR && !f.error.isNullOrBlank()) lines.add("⚠️ $who${f.error}")
+            if (!f.note.isNullOrBlank()) lines.add("ℹ️ $who${f.note}")
         }
+        return if (lines.isEmpty()) null else lines.joinToString("\n\n")
     }
 
     private fun showErrors() {
         val text = errorNote(group) ?: return
         AlertDialog.Builder(parentActivity)
-            .setTitle("Hata ayrıntısı")
+            .setTitle("Ayrıntı")
             .setMessage(text)
             .setPositiveButton("Kopyala") { _, _ ->
                 org.telegram.messenger.AndroidUtilities.addToClipboard(text)
