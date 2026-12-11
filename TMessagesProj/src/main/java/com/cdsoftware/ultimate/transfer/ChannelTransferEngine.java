@@ -547,7 +547,7 @@ public final class ChannelTransferEngine {
             TLRPC.Chat sourceChat = j.sourceId < 0 ? mc.getChat(-j.sourceId) : null;
             if (sourceChat == null && j.sourceId < 0) {
                 // after a restart the chat may not be in memory yet: read it from the local database
-                sourceChat = mc.getMessagesStorage().getChatSync(-j.sourceId);
+                sourceChat = org.telegram.messenger.MessagesStorage.getInstance(j.account).getChatSync(-j.sourceId);
                 if (sourceChat != null) mc.putChat(sourceChat, true);
             }
             j.archiveCopy = false;
