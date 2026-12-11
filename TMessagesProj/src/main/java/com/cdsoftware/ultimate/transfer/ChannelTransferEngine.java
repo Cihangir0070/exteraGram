@@ -545,6 +545,11 @@ public final class ChannelTransferEngine {
         MessagesController mc = MessagesController.getInstance(j.account);
         try {
             TLRPC.Chat sourceChat = j.sourceId < 0 ? mc.getChat(-j.sourceId) : null;
+            if (sourceChat == null && j.sourceId < 0) {
+                // after a restart the chat may not be in memory yet: read it from the local database
+                sourceChat = mc.getMessagesStorage().getChatSync(-j.sourceId);
+                if (sourceChat != null) mc.putChat(sourceChat, true);
+            }
             j.archiveCopy = false;
             if (sourceChat != null && sourceChat.noforwards) {
                 String why = PersonalArchiveCopier.checkPersonalArchive(j.account, j.targetId);
@@ -631,7 +636,9 @@ public final class ChannelTransferEngine {
      *
      * @return false if the job must stop
      */
-    private boolean copyBatch(Job j, Map<Integer, TLRPC.Message> rawById, TLRPC.InputPeer to, List<Integer> ids, int topic) {
+    private boolean copyBatch(Job j, Map<Integer, TLRPC.Message> rawById, TLRPC.InputPeer to, List<Integer> ids, int topic,
+                              int srcTopicForCopy) {
+        boolean remappedOnce = false;
         List<Integer> sorted = new ArrayList<>(ids);
         Collections.sort(sorted);
         String[] error = new String[1];
@@ -642,6 +649,19 @@ public final class ChannelTransferEngine {
             while (true) {
                 if (j.status != Status.RUNNING) return false;
                 int r = PersonalArchiveCopier.copy(j.account, m, to, topic, j.silent, () -> j.status == Status.RUNNING, error, flood);
+                if (r == PersonalArchiveCopier.MISPLACED) {
+                    // landed in General (and was removed again): find/reopen the topic once, then retry
+                    if (srcTopicForCopy > 1 && !remappedOnce) {
+                        int fixed = remapTopic(j, to, srcTopicForCopy, topic);
+                        if (fixed < 0) return false;
+                        topic = fixed;
+                        remappedOnce = true;
+                        continue;
+                    }
+                    fail(j, "Mesajlar hedef konuya değil Genel'e düştü, aktarma durduruldu ve Genel'e düşenler silindi. "
+                            + "Kaynak konu #" + srcTopicForCopy + " → hedef konu #" + topic + ". Bu yazıyı kopyalayıp gönder.");
+                    return false;
+                }
                 if (r == PersonalArchiveCopier.STOP && flood[0] > 0) {
                     if (!floodSleep(j, flood[0])) return false;
                     continue; // same message again
@@ -746,7 +766,7 @@ public final class ChannelTransferEngine {
     }
 
     /** Ids of new messages in the answer that are not in {@code topic}. */
-    private static List<Integer> misplacedIds(TLObject response, int topic) {
+    static List<Integer> misplacedIds(TLObject response, int topic) {
         List<Integer> out = new ArrayList<>();
         if (!(response instanceof TLRPC.Updates)) return out;
         for (TLRPC.Update up : new ArrayList<>(((TLRPC.Updates) response).updates)) {
@@ -874,7 +894,9 @@ public final class ChannelTransferEngine {
             for (List<Integer> batch : TransferPlan.batches(page, j.filter, Collections.emptySet())) {
                 if (j.status != Status.RUNNING) return false;
                 if (j.archiveCopy) {
-                    if (!copyBatch(j, rawById, to, batch, dstTopic)) return false;
+                    if (!copyBatch(j, rawById, to, batch, dstTopic, srcTopic)) return false;
+                    Integer mapped = j.topicMap.get(srcTopic);
+                    if (srcTopic > 1 && mapped != null) dstTopic = mapped; // may have been re-mapped
                 } else {
                     int fr = forwardOrSkip(j, from, to, batch, dstTopic);
                     if (fr == FWD_MISPLACED && srcTopic > 1) {

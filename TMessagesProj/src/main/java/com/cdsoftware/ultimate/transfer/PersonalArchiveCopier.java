@@ -44,7 +44,7 @@ final class PersonalArchiveCopier {
     private static final long DOWNLOAD_TIMEOUT_MIN = 60;
     private static final long UPLOAD_TIMEOUT_MIN = 60;
 
-    static final int OK = 0, SKIP = 1, STOP = 2;
+    static final int OK = 0, SKIP = 1, STOP = 2, MISPLACED = 3;
 
     interface Running {
         boolean isRunning();
@@ -120,7 +120,7 @@ final class PersonalArchiveCopier {
                 req.reply_to = replyTo(topic);
                 req.flags |= 1;
             }
-            return send(account, req, error, floodWait);
+            return send(account, req, to, topic, error, floodWait);
         }
 
         TLRPC.Document doc = MessageObject.getDocument(m);
@@ -195,7 +195,7 @@ final class PersonalArchiveCopier {
                 req.reply_to = replyTo(topic);
                 req.flags |= 1;
             }
-            return send(account, req, error, floodWait);
+            return send(account, req, to, topic, error, floodWait);
         } finally {
             if (downloadedHere) {
                 try {
@@ -215,7 +215,7 @@ final class PersonalArchiveCopier {
         return r;
     }
 
-    private static int send(int account, TLObject req, String[] error, int[] floodWait) {
+    private static int send(int account, TLObject req, TLRPC.InputPeer to, int topic, String[] error, int[] floodWait) {
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<TLObject> response = new AtomicReference<>();
         AtomicReference<String> err = new AtomicReference<>();
@@ -243,8 +243,22 @@ final class PersonalArchiveCopier {
             error[0] = e;
             return SKIP;
         }
+        java.util.List<Integer> misplaced = topic != 0
+                ? ChannelTransferEngine.misplacedIds(response.get(), topic) : java.util.Collections.emptyList();
         if (response.get() instanceof TLRPC.Updates) {
             MessagesController.getInstance(account).processUpdates((TLRPC.Updates) response.get(), false);
+        }
+        if (!misplaced.isEmpty()) {
+            if (to instanceof TLRPC.TL_inputPeerChannel) {
+                TLRPC.TL_channels_deleteMessages del = new TLRPC.TL_channels_deleteMessages();
+                TLRPC.TL_inputChannel ch = new TLRPC.TL_inputChannel();
+                ch.channel_id = to.channel_id;
+                ch.access_hash = to.access_hash;
+                del.channel = ch;
+                del.id.addAll(misplaced);
+                call(account, del, 60);
+            }
+            return MISPLACED;
         }
         return OK;
     }
