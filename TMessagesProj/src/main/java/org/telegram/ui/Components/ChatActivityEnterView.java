@@ -5140,6 +5140,20 @@ public class ChatActivityEnterView extends FrameLayout implements
                     sendPopupLayout.addView(translateButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
                 }
 
+                // ULTIMATE: message templates
+                if (com.cdsoftware.ultimate.extras.Templates.hasAny()) {
+                    ActionBarMenuSubItem templatesButton = new ActionBarMenuSubItem(getContext(), false, false, resourcesProvider);
+                    templatesButton.setTextAndIcon("Şablonlar", R.drawable.msg_message);
+                    templatesButton.setMinimumWidth(dp(196));
+                    templatesButton.setOnClickListener(v -> {
+                        if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
+                            sendPopupWindow.dismiss();
+                        }
+                        com.cdsoftware.ultimate.extras.Templates.pick(messageEditText);
+                    });
+                    sendPopupLayout.addView(templatesButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, DEFAULT_HEIGHT));
+                }
+
                 if (scheduleButtonValue) {
                     actionScheduleButton = new ActionBarMenuSubItem(getContext(), !containsText && !AiController.canUseAI(), !sendWithoutSoundButtonValue, resourcesProvider);
                     if (self) {
@@ -5530,6 +5544,17 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
             };
             options.addView(translateButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        }
+
+        // ULTIMATE: message templates
+        if (com.cdsoftware.ultimate.extras.Templates.hasAny()) {
+            options.add(R.drawable.msg_message, "Şablonlar", () -> {
+                if (messageSendPreview != null) {
+                    messageSendPreview.dismissInstant();
+                    messageSendPreview = null;
+                }
+                com.cdsoftware.ultimate.extras.Templates.pick(messageEditText);
+            });
         }
 
         if (scheduleButtonValue) {
@@ -6624,6 +6649,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
         });
         messageEditText.addTextChangedListener(new EditTextSuggestionsFix());
+        com.cdsoftware.ultimate.extras.Templates.attachTrigger(messageEditText); // ULTIMATE: "//" opens templates
         messageEditText.setEnabled(messageEditTextEnabled);
         if (messageEditTextWatchers != null) {
             for (TextWatcher textWatcher : messageEditTextWatchers) {

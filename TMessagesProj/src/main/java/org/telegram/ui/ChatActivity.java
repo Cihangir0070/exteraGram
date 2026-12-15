@@ -1493,6 +1493,7 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_COPY_PHOTO = 203;
     private final static int OPTION_DETAILS = 204;
     private final static int OPTION_ULTIMATE_EDIT_HISTORY = 290; // ULTIMATE
+    private final static int OPTION_ULTIMATE_BOOKMARK = 291; // ULTIMATE
     private final static int OPTION_HISTORY = 205;
     public final static int OPTION_GENERATE = 206;
     private final static int OPTION_IMPORT_SETTINGS = 207;
@@ -36524,6 +36525,10 @@ public class ChatActivity extends BaseFragment implements
                 processRepeatMessage(false);
                 break;
             }
+            case OPTION_ULTIMATE_BOOKMARK: { // ULTIMATE
+                com.cdsoftware.ultimate.extras.Bookmarks.toggleFromChat(this, currentAccount, selectedObject);
+                break;
+            }
             case OPTION_ULTIMATE_EDIT_HISTORY: { // ULTIMATE
                 com.cdsoftware.ultimate.history.UltimateHistory.showEditHistory(this, selectedObject);
                 break;
@@ -50264,6 +50269,14 @@ public class ChatActivity extends BaseFragment implements
                 items.add(LocaleController.getString(R.string.Details));
                 options.add(OPTION_DETAILS);
                 icons.add(R.drawable.msg_info);
+            }
+            // ULTIMATE: local bookmark with an optional tag
+            if (selectedObject.getId() > 0 && !selectedObject.isSponsored() && selectedObject.messageOwner != null
+                    && !(selectedObject.messageOwner instanceof TLRPC.TL_messageService)) {
+                boolean marked = com.cdsoftware.ultimate.extras.Bookmarks.isBookmarked(currentAccount, selectedObject);
+                items.add(marked ? "Yer iminden çıkar" : "Yer imi ekle");
+                options.add(OPTION_ULTIMATE_BOOKMARK);
+                icons.add(R.drawable.msg_fave);
             }
             // ULTIMATE: earlier versions of an edited message
             if (com.cdsoftware.ultimate.history.UltimateHistory.hasEdits(selectedObject)) {

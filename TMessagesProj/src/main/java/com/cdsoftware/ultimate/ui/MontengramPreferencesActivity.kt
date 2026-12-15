@@ -71,7 +71,9 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         UNLOCK_PROTECTED,
         AUTO_TRANSLATE,
         REPLY_IN_THEIR_LANGUAGE,
-        SELF_DESTRUCT_GALLERY
+        SELF_DESTRUCT_GALLERY,
+        MESSAGING_TOOLS,
+        BOOKMARKS
     }
 
     override fun getTitle(): String = "Montegram"
@@ -209,6 +211,18 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
                 subtext = "Bir sohbetin fotoğraf, video ve dosyalarını toplu indir",
             )
         )
+        items.add(
+            uButton(
+                Item.MESSAGING_TOOLS, "Mesaj araçları", R.drawable.msg_message,
+                subtext = "Kelime uyarıları, uzaktayım modu, mesaj şablonları",
+            )
+        )
+        items.add(
+            uButton(
+                Item.BOOKMARKS, "Yer imleri", R.drawable.msg_fave,
+                subtext = "Yer imine eklediğin mesajlar, etiketleriyle",
+            )
+        )
         items.add(UItem.asShadow())
 
         items.add(UItem.asHeader("Güvenlik"))
@@ -259,6 +273,8 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
                     "Kayıtlar yalnızca bu cihazda tutulur ve şifrelenmez.",
                 { saveEditedMessages = it }, UltimateHistory::purgeEdits)
             Item.DOWNLOADS -> presentFragment(DownloadCenterActivity())
+            Item.MESSAGING_TOOLS -> presentFragment(MessagingToolsActivity())
+            Item.BOOKMARKS -> presentFragment(BookmarksActivity())
             Item.BLOCK_WATCH -> presentFragment(BlockWatchActivity())
             Item.FILTERS -> presentFragment(MessageFiltersActivity())
             Item.NO_ADS -> toggleBooleanSettingAndRefresh(item) { noAds = it }

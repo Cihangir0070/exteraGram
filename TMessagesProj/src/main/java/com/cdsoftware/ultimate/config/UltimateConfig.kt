@@ -64,6 +64,15 @@ var extraTrackingParams by StringSetPref(emptySet(), "ult_extraTrackingParams")
 
 // ---- 9. Extras ----
 var noAds by BooleanPref(true, "ult_noAds")
+// ---- 10. Phase 1: alerts, away mode, templates ----
+var keywordAlertsEnabled by BooleanPref(false, "ult_kwAlerts")
+var keywordAlertWords by StringPref("", "ult_kwAlertWords")
+var keywordAlertsInMuted by BooleanPref(true, "ult_kwAlertsMuted")
+var awayEnabled by BooleanPref(false, "ult_away")
+var awayText by StringPref("Şu an müsait değilim, en kısa sürede dönüş yapacağım.", "ult_awayText")
+var awayOnlyContacts by BooleanPref(false, "ult_awayContacts")
+var awayIntervalHours by IntegerPref(6, "ult_awayHours")
+var messageTemplates by StringPref("", "ult_templates")
 var keepSelfDestructMedia by BooleanPref(false, "ult_keepSelfDestruct") // opt-in with consent dialog
 var selfDestructToGallery by BooleanPref(false, "ult_selfDestructGallery")
 var unlockProtectedContent by BooleanPref(false, "ult_unlockProtected") // opt-in with consent dialog
@@ -92,6 +101,8 @@ fun init() {
     cleanTrackingParams; extraTrackingParams
     noAds; keepSelfDestructMedia; selfDestructToGallery; unlockProtectedContent
     autoTranslateIncoming; replyInTheirLanguage
+    keywordAlertsEnabled; keywordAlertWords; keywordAlertsInMuted
+    awayEnabled; awayText; awayOnlyContacts; awayIntervalHours; messageTemplates
 }
 
 /**

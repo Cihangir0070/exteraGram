@@ -22312,6 +22312,10 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
         getNotificationCenter().postNotificationName(NotificationCenter.didReceiveNewMessages, dialogId, messages, scheduled, mode);
+        // ULTIMATE: keyword alerts and away replies look at every new message once
+        if (mode == ChatActivity.MODE_DEFAULT) {
+            com.cdsoftware.ultimate.extras.IncomingWatcher.onNewMessages(currentAccount, dialogId, messages, scheduled);
+        }
 
         if (lastMessage == null || scheduled) {
             return false;
