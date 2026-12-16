@@ -32551,6 +32551,7 @@ public class ChatActivity extends BaseFragment implements
     public void onResume() {
         super.onResume();
         ChatScreenshotExportBridge.onChatResumed(this);
+        com.cdsoftware.ultimate.extras.ChatLock.guard(this, fragmentView, currentAccount, dialog_id); // ULTIMATE: sohbet kilidi
         if (quickAttachOnResume != null) {
             Runnable action = quickAttachOnResume;
             quickAttachOnResume = null;
@@ -32776,6 +32777,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onPause() {
+        com.cdsoftware.ultimate.extras.ChatLock.onLeave(currentAccount, dialog_id); // ULTIMATE: sohbet kilidi
         if (quickTilesMenu != null) quickTilesMenu.dismiss(false);
         super.onPause();
         ChatScreenshotExportBridge.onChatPaused(this);

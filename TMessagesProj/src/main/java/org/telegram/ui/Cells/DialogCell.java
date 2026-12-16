@@ -2975,6 +2975,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 prependForwardedIcon(builder, 0);
                 messageStringFinal = builder;
             }
+            // ULTIMATE: a locked chat does not show its last message in the list
+            if (currentDialogId != 0 && com.cdsoftware.ultimate.extras.ChatLock.hidesPreview(currentAccount, currentDialogId)) {
+                messageStringFinal = "🔒 Kilitli sohbet";
+                thumbsCount = 0; // no media previews either
+            }
 
             Layout.Alignment align = isForum && LocaleController.isRTL ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL;
             if ((useForceThreeLines || SharedConfig.useThreeLinesLayout) && !hasTags()) {

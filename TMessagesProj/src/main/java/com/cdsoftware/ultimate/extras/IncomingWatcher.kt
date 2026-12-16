@@ -65,6 +65,17 @@ object IncomingWatcher {
         } catch (e: Throwable) {
             FileLog.e(e)
         }
+        // otomasyon kuralları
+        try {
+            val now = ConnectionsManager.getInstance(account).currentTime
+            for (m in messages) {
+                val owner = m.messageOwner ?: continue
+                if (m.isOut || m.id <= 0 || owner is TLRPC.TL_messageService || now - owner.date > FRESH_SECONDS) continue
+                Automation.onMessage(account, dialogId, m)
+            }
+        } catch (e: Throwable) {
+            FileLog.e(e)
+        }
         if (!keywordAlertsEnabled && !awayEnabled) return
         try {
             val now = ConnectionsManager.getInstance(account).currentTime

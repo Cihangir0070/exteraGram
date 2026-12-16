@@ -78,6 +78,9 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         SELF_DESTRUCT_GALLERY,
         MESSAGING_TOOLS,
         BOOKMARKS,
+        AUTOMATION,
+        CHAT_LOCK,
+        BOOK_EXPORT,
         SELF_DESTRUCT_ARRIVAL,
         NET_WIFI_ONLY,
         NET_MOBILE_LIMIT
@@ -232,6 +235,24 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
                 subtext = "Yer imine eklediğin mesajlar, etiketleriyle",
             )
         )
+        items.add(
+            uButton(
+                Item.AUTOMATION, "Otomasyon kuralları", R.drawable.msg_autodelete,
+                subtext = "\"Şu olursa şunu yap\" kuralları: kaydet, ilet, indir, bildir, okundu yap",
+            )
+        )
+        items.add(
+            uButton(
+                Item.CHAT_LOCK, "Sohbet kilidi", R.drawable.msg_secret,
+                subtext = "Seçtiğin sohbetler parmak izi ya da PIN ile açılır",
+            )
+        )
+        items.add(
+            uButton(
+                Item.BOOK_EXPORT, "Kanaldan kitap", R.drawable.msg_photo_text_framed3,
+                subtext = "Bir kanalı içindekiler ve sayfa numaralı PDF / EPUB kitaba çevir",
+            )
+        )
         items.add(UItem.asShadow())
 
         items.add(UItem.asHeader("Veri kullanımı"))
@@ -294,6 +315,9 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             Item.DOWNLOADS -> presentFragment(DownloadCenterActivity())
             Item.MESSAGING_TOOLS -> presentFragment(MessagingToolsActivity())
             Item.BOOKMARKS -> presentFragment(BookmarksActivity())
+            Item.AUTOMATION -> presentFragment(AutomationActivity())
+            Item.CHAT_LOCK -> presentFragment(ChatLockActivity())
+            Item.BOOK_EXPORT -> presentFragment(BookExportActivity())
             Item.BLOCK_WATCH -> presentFragment(BlockWatchActivity())
             Item.FILTERS -> presentFragment(MessageFiltersActivity())
             Item.NO_ADS -> toggleBooleanSettingAndRefresh(item) { noAds = it }

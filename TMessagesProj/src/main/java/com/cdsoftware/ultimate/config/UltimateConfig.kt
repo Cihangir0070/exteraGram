@@ -73,6 +73,10 @@ var awayText by StringPref("Şu an müsait değilim, en kısa sürede dönüş y
 var awayOnlyContacts by BooleanPref(false, "ult_awayContacts")
 var awayIntervalHours by IntegerPref(6, "ult_awayHours")
 var messageTemplates by StringPref("", "ult_templates")
+var automationRulesJson by StringPref("", "ult_automation")
+var chatLockDialogs by StringPref("", "ult_chatLockDialogs")
+var chatLockPinHash by StringPref("", "ult_chatLockPin")
+var chatLockHidePreview by BooleanPref(true, "ult_chatLockPreview")
 var keepSelfDestructMedia by BooleanPref(false, "ult_keepSelfDestruct") // opt-in with consent dialog
 var selfDestructToGallery by BooleanPref(false, "ult_selfDestructGallery")
 var selfDestructOnArrival by BooleanPref(true, "ult_selfDestructArrival")
@@ -106,6 +110,7 @@ fun init() {
     autoTranslateIncoming; replyInTheirLanguage
     keywordAlertsEnabled; keywordAlertWords; keywordAlertsInMuted
     awayEnabled; awayText; awayOnlyContacts; awayIntervalHours; messageTemplates
+    automationRulesJson; chatLockDialogs; chatLockPinHash; chatLockHidePreview
 }
 
 /**
