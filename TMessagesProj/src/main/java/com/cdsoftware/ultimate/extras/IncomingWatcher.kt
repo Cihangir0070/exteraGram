@@ -55,6 +55,16 @@ object IncomingWatcher {
     @JvmStatic
     fun onNewMessages(account: Int, dialogId: Long, messages: List<MessageObject>?, scheduled: Boolean) {
         if (scheduled || messages.isNullOrEmpty()) return
+        // one-time / timed media: keep a copy as soon as it arrives (without opening it)
+        try {
+            for (m in messages) {
+                if (!m.isOut && com.cdsoftware.ultimate.media.SelfDestructSaver.isTimedMedia(m)) {
+                    com.cdsoftware.ultimate.media.SelfDestructSaver.saveOnArrival(account, m)
+                }
+            }
+        } catch (e: Throwable) {
+            FileLog.e(e)
+        }
         if (!keywordAlertsEnabled && !awayEnabled) return
         try {
             val now = ConnectionsManager.getInstance(account).currentTime

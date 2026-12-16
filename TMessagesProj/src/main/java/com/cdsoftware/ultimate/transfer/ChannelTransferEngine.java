@@ -82,6 +82,11 @@ public final class ChannelTransferEngine {
         public int perKindLimit;
         /** Messages of each kind already queued under {@link #perKindLimit}. */
         public final Map<Kind, Integer> kindTaken = new HashMap<>();
+        /** Data this job downloaded and uploaded itself (personal-archive copies). */
+        public long bytesMoved;
+        /** "Canlı aktarma": after finishing, look for new messages again every liveMinutes. */
+        public boolean live;
+        public int liveMinutes = 15;
         /** Forum clone: only these source topics (empty = all). */
         public final Set<Integer> onlyTopics = new HashSet<>();
         /** Source topic titles and colours of the current run (to find or reopen a target topic). */
@@ -114,6 +119,7 @@ public final class ChannelTransferEngine {
             o.put("batch", batch == null ? "" : batch);
             o.put("headings", headings).put("headerMsgId", headerMsgId);
             o.put("perKindLimit", perKindLimit);
+            o.put("bytesMoved", bytesMoved).put("live", live).put("liveMinutes", liveMinutes);
             JSONObject taken = new JSONObject();
             for (Map.Entry<Kind, Integer> e : kindTaken.entrySet()) taken.put(e.getKey().name(), e.getValue());
             o.put("kindTaken", taken);
@@ -176,6 +182,9 @@ public final class ChannelTransferEngine {
             j.headings = o.optBoolean("headings");
             j.headerMsgId = o.optInt("headerMsgId");
             j.perKindLimit = o.optInt("perKindLimit");
+            j.bytesMoved = o.optLong("bytesMoved");
+            j.live = o.optBoolean("live");
+            j.liveMinutes = o.optInt("liveMinutes", 15);
             JSONObject taken = o.optJSONObject("kindTaken");
             if (taken != null) {
                 for (Kind k : Kind.values()) if (taken.has(k.name())) j.kindTaken.put(k, taken.optInt(k.name()));
@@ -257,6 +266,12 @@ public final class ChannelTransferEngine {
         jobs.add(0, j);
         save();
         return j;
+    }
+
+    /** Saves settings changed from the UI without pausing anything. */
+    public synchronized void persist() {
+        save();
+        changed();
     }
 
     /** The job and every job created together with it (multi-source transfer). */
@@ -575,11 +590,26 @@ public final class ChannelTransferEngine {
                 }
             }
             boolean finished;
-            if (j.cloneTopics) {
-                finished = runForumClone(j, mc, from, to);
-            } else {
-                finished = stream(j, from, to, j.sourceTopicId, (int) j.topicId, j.sourceTopicId == 1,
-                        () -> j.lastId, v -> j.lastId = v);
+            // "Canlı aktarma": keep the job running and look for new messages every few minutes
+            final boolean liveAllowed = !(useHeadings && group(j).size() > 1);
+            while (true) {
+                if (j.cloneTopics) {
+                    finished = runForumClone(j, mc, from, to);
+                } else {
+                    finished = stream(j, from, to, j.sourceTopicId, (int) j.topicId, j.sourceTopicId == 1,
+                            () -> j.lastId, v -> j.lastId = v);
+                }
+                if (!finished || !j.live || !liveAllowed || j.status != Status.RUNNING) break;
+                if (useHeadings) updateIndex(j, to);
+                setNote(j, "Canlı aktarma: yeni mesajlar bekleniyor (her " + j.liveMinutes + " dakikada bir bakılıyor)");
+                long until = System.currentTimeMillis() + Math.max(1, j.liveMinutes) * 60_000L;
+                while (j.status == Status.RUNNING && j.live && System.currentTimeMillis() < until) sleep(5000);
+                setNote(j, null);
+                if (j.status != Status.RUNNING) {
+                    finished = false;
+                    break;
+                }
+                if (!j.live) break;
             }
             if (finished) {
                 finish(j);
@@ -648,6 +678,10 @@ public final class ChannelTransferEngine {
             if (m == null) continue;
             while (true) {
                 if (j.status != Status.RUNNING) return false;
+                // download + upload uses real data: respect "Sadece Wi-Fi" and the mobile limit
+                if (!com.cdsoftware.ultimate.net.NetGuard.waitUntilAllowed(() -> j.status == Status.RUNNING, n -> setNote(j, n))) {
+                    return false;
+                }
                 int r = PersonalArchiveCopier.copy(j.account, m, to, topic, j.silent, () -> j.status == Status.RUNNING, error, flood);
                 if (r == PersonalArchiveCopier.MISPLACED) {
                     // landed in General (and was removed again): find/reopen the topic once, then retry
@@ -667,9 +701,12 @@ public final class ChannelTransferEngine {
                     continue; // same message again
                 }
                 if (r == PersonalArchiveCopier.STOP) return false;
+                long moved = r == PersonalArchiveCopier.OK ? 2 * PersonalArchiveCopier.mediaBytes(m) : 0; // down + up
+                com.cdsoftware.ultimate.net.NetGuard.account(moved);
                 synchronized (this) {
                     if (r == PersonalArchiveCopier.OK) j.sent++;
                     else j.skipped++;
+                    j.bytesMoved += moved;
                     save();
                 }
                 changed();
@@ -682,6 +719,14 @@ public final class ChannelTransferEngine {
             sleep(PAUSE_BETWEEN_BATCHES_MS / 3);
         }
         return true;
+    }
+
+    private void setNote(Job j, String note) {
+        synchronized (this) {
+            j.note = note;
+            save();
+        }
+        changed();
     }
 
     /** Errors caused by individual messages, not by the job itself. */

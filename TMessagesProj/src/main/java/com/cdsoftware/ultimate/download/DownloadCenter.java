@@ -409,9 +409,17 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
             for (TLRPC.Message m : todo) {
                 futures.add(pool.submit(() -> {
                     if (j.removed || j.status != Status.RUNNING) return;
+                    // "Sadece Wi-Fi" and the daily mobile data limit
+                    if (!com.cdsoftware.ultimate.net.NetGuard.waitUntilAllowed(
+                            () -> !j.removed && j.status == Status.RUNNING, n -> { j.current = n; changed(); })) {
+                        return;
+                    }
                     boolean ok = downloadWithRetry(j, kind, m);
                     if (j.removed) return;
-                    if (ok) markSaved(j, m.id);
+                    if (ok) {
+                        markSaved(j, m.id);
+                        com.cdsoftware.ultimate.net.NetGuard.account(fileBytes(m));
+                    }
                     synchronized (DownloadCenter.this) {
                         if (ok) j.saved++;
                         else if (j.status == Status.RUNNING) j.failed++;
@@ -431,6 +439,16 @@ public final class DownloadCenter implements NotificationCenter.NotificationCent
             pool.shutdownNow();
         }
         return !j.removed && j.status == Status.RUNNING;
+    }
+
+    private static long fileBytes(TLRPC.Message m) {
+        TLRPC.Document doc = MessageObject.getDocument(m);
+        if (doc != null) return doc.size;
+        if (m.media != null && m.media.photo != null) {
+            TLRPC.PhotoSize s = FileLoader.getClosestPhotoSizeWithSize(m.media.photo.sizes, AndroidUtilities.getPhotoSize());
+            if (s != null) return s.size;
+        }
+        return 0;
     }
 
     private boolean downloadWithRetry(Job j, Kind kind, TLRPC.Message m) {

@@ -175,6 +175,15 @@ final class PersonalArchiveCopier {
                 d.file = uploaded;
                 d.mime_type = TextUtils.isEmpty(doc.mime_type) ? "application/octet-stream" : doc.mime_type;
                 d.attributes.addAll(doc.attributes);
+                if (isVideo(doc)) {
+                    // Without a video attribute and a cover picture Telegram shows a video as a plain file.
+                    prepareVideo(d, file);
+                    TLRPC.InputFile thumb = uploadThumb(account, file, running);
+                    if (thumb != null) {
+                        d.thumb = thumb;
+                        d.flags |= 4;
+                    }
+                }
                 input = d;
             } else {
                 TLRPC.TL_inputMediaUploadedPhoto p = new TLRPC.TL_inputMediaUploadedPhoto();
@@ -203,6 +212,92 @@ final class PersonalArchiveCopier {
                     file.delete();
                 } catch (Throwable ignore) {
                 }
+            }
+        }
+    }
+
+    /** Approximate bytes of the message's file (for the data counter). */
+    static long mediaBytes(TLRPC.Message m) {
+        TLRPC.Document doc = MessageObject.getDocument(m);
+        if (doc != null) return doc.size;
+        if (m.media instanceof TLRPC.TL_messageMediaPhoto && m.media.photo != null) {
+            TLRPC.PhotoSize s = FileLoader.getClosestPhotoSizeWithSize(m.media.photo.sizes, 2560);
+            if (s != null) return s.size;
+        }
+        return m.message != null ? m.message.length() : 0;
+    }
+
+    private static boolean isVideo(TLRPC.Document doc) {
+        for (TLRPC.DocumentAttribute a : doc.attributes) {
+            if (a instanceof TLRPC.TL_documentAttributeVideo) return true;
+        }
+        return doc.mime_type != null && doc.mime_type.startsWith("video/");
+    }
+
+    /** Makes sure the upload carries a streamable video attribute with size and duration. */
+    private static void prepareVideo(TLRPC.TL_inputMediaUploadedDocument d, File file) {
+        TLRPC.TL_documentAttributeVideo video = null;
+        for (TLRPC.DocumentAttribute a : d.attributes) {
+            if (a instanceof TLRPC.TL_documentAttributeVideo) video = (TLRPC.TL_documentAttributeVideo) a;
+        }
+        if (video == null) {
+            video = new TLRPC.TL_documentAttributeVideo();
+            android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+            try {
+                r.setDataSource(file.getAbsolutePath());
+                String w = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+                String h = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+                String ms = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+                if (w != null) video.w = Integer.parseInt(w);
+                if (h != null) video.h = Integer.parseInt(h);
+                if (ms != null) video.duration = Long.parseLong(ms) / 1000.0;
+            } catch (Throwable e) {
+                FileLog.e(e);
+            } finally {
+                try {
+                    r.release();
+                } catch (Throwable ignore) {
+                }
+            }
+            d.attributes.add(video);
+        }
+        video.supports_streaming = true;
+        if (TextUtils.isEmpty(d.mime_type) || "application/octet-stream".equals(d.mime_type)) d.mime_type = "video/mp4";
+        d.nosound_video = false;
+        d.force_file = false;
+    }
+
+    /** A small cover picture from the video's first second, uploaded for the message. */
+    private static TLRPC.InputFile uploadThumb(int account, File video, Running running) {
+        File thumb = null;
+        android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+        try {
+            r.setDataSource(video.getAbsolutePath());
+            android.graphics.Bitmap frame = r.getFrameAtTime(1_000_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            if (frame == null) return null;
+            int max = Math.max(frame.getWidth(), frame.getHeight());
+            float scale = max > 320 ? 320f / max : 1f;
+            android.graphics.Bitmap small = android.graphics.Bitmap.createScaledBitmap(frame,
+                    Math.max(1, Math.round(frame.getWidth() * scale)), Math.max(1, Math.round(frame.getHeight() * scale)), true);
+            thumb = new File(video.getParentFile(), video.getName() + ".montegram_thumb.jpg");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(thumb)) {
+                small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out);
+            }
+            if (small != frame) small.recycle();
+            frame.recycle();
+            return upload(account, thumb.getAbsolutePath(), running);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        } finally {
+            try {
+                r.release();
+            } catch (Throwable ignore) {
+            }
+            if (thumb != null) {
+                // the upload has read it by now
+                final File t = thumb;
+                AndroidUtilities.runOnUIThread(t::delete, 60_000);
             }
         }
     }

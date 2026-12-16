@@ -219,5 +219,7 @@ internal fun statusText(job: ChannelTransferEngine.Job): String {
         null -> ""
     }
     val skipped = if (job.skipped > 0) " · ${job.skipped} atlandı" else ""
-    return "$state · ${job.sent} mesaj aktarıldı$skipped"
+    val data = if (job.bytesMoved > 0) " · " + com.cdsoftware.ultimate.net.NetGuard.formatBytes(job.bytesMoved) + " veri" else ""
+    val live = if (job.live) " · 🔴 canlı" else ""
+    return "$state · ${job.sent} mesaj aktarıldı$skipped$data$live"
 }

@@ -75,6 +75,9 @@ var awayIntervalHours by IntegerPref(6, "ult_awayHours")
 var messageTemplates by StringPref("", "ult_templates")
 var keepSelfDestructMedia by BooleanPref(false, "ult_keepSelfDestruct") // opt-in with consent dialog
 var selfDestructToGallery by BooleanPref(false, "ult_selfDestructGallery")
+var selfDestructOnArrival by BooleanPref(true, "ult_selfDestructArrival")
+var netWifiOnly by BooleanPref(true, "ult_netWifiOnly")
+var mobileDailyLimitMb by IntegerPref(0, "ult_mobileLimitMb")
 var unlockProtectedContent by BooleanPref(false, "ult_unlockProtected") // opt-in with consent dialog
 var autoTranslateIncoming by BooleanPref(false, "ult_autoTranslateIn")
 var replyInTheirLanguage by BooleanPref(true, "ult_replyInTheirLang")
@@ -99,7 +102,7 @@ fun init() {
     deletedMark; regexFiltersEnabled; filterWords; filterBlockedUsers; filterInPrivate; blockWatch
     downloadMaxParallel; downloadAutoRetry; downloadSkipDuplicates; downloadTreeUri
     cleanTrackingParams; extraTrackingParams
-    noAds; keepSelfDestructMedia; selfDestructToGallery; unlockProtectedContent
+    noAds; keepSelfDestructMedia; selfDestructToGallery; selfDestructOnArrival; netWifiOnly; mobileDailyLimitMb; unlockProtectedContent
     autoTranslateIncoming; replyInTheirLanguage
     keywordAlertsEnabled; keywordAlertWords; keywordAlertsInMuted
     awayEnabled; awayText; awayOnlyContacts; awayIntervalHours; messageTemplates

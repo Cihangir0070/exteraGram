@@ -11,6 +11,10 @@ import com.cdsoftware.ultimate.config.autoTranslateIncoming
 import com.cdsoftware.ultimate.config.cleanTrackingParams
 import com.cdsoftware.ultimate.config.keepSelfDestructMedia
 import com.cdsoftware.ultimate.config.selfDestructToGallery
+import com.cdsoftware.ultimate.config.selfDestructOnArrival
+import com.cdsoftware.ultimate.config.netWifiOnly
+import com.cdsoftware.ultimate.config.mobileDailyLimitMb
+import com.cdsoftware.ultimate.net.NetGuard
 import com.cdsoftware.ultimate.config.noAds
 import com.cdsoftware.ultimate.config.replyInTheirLanguage
 import com.cdsoftware.ultimate.config.unlockProtectedContent
@@ -73,7 +77,10 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         REPLY_IN_THEIR_LANGUAGE,
         SELF_DESTRUCT_GALLERY,
         MESSAGING_TOOLS,
-        BOOKMARKS
+        BOOKMARKS,
+        SELF_DESTRUCT_ARRIVAL,
+        NET_WIFI_ONLY,
+        NET_MOBILE_LIMIT
     }
 
     override fun getTitle(): String = "Montegram"
@@ -148,6 +155,8 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             )
         )
         if (keepSelfDestructMedia) {
+            items.add(uCheck(Item.SELF_DESTRUCT_ARRIVAL, "Açmadan kaydet (geldiği anda)", selfDestructOnArrival,
+                "Gelir gelmez Kayıtlı Mesajlar'a gider; açmadığın için karşı tarafa \"açıldı\" bilgisi gitmez"))
             items.add(uCheck(Item.SELF_DESTRUCT_GALLERY, "Galeriye de kaydet", selfDestructToGallery))
         }
         items.add(
@@ -225,6 +234,16 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         )
         items.add(UItem.asShadow())
 
+        items.add(UItem.asHeader("Veri kullanımı"))
+        items.add(uCheck(Item.NET_WIFI_ONLY, "Sadece Wi-Fi'de indir ve yükle", netWifiOnly,
+            subtext = "Korumalı kanal aktarması ve İndirme Merkezi mobil veride bekler, Wi-Fi gelince devam eder"))
+        if (!netWifiOnly) {
+            items.add(uButton(Item.NET_MOBILE_LIMIT, "Günlük mobil veri sınırı", R.drawable.msg_data,
+                value = if (mobileDailyLimitMb <= 0) "Sınırsız" else "$mobileDailyLimitMb MB"))
+        }
+        items.add(UItem.asShadow("Bugün mobil veride kullanılan: " + NetGuard.formatBytes(NetGuard.mobileBytesToday()) +
+            ". Normal kanallar arası aktarma Telegram sunucusunda yapıldığı için neredeyse hiç veri harcamaz."))
+
         items.add(UItem.asHeader("Güvenlik"))
         items.add(
             uCheck(
@@ -291,6 +310,18 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             }
             Item.REPLY_IN_THEIR_LANGUAGE -> toggleBooleanSettingAndRefresh(item) { replyInTheirLanguage = it }
             Item.SELF_DESTRUCT_GALLERY -> toggleBooleanSettingAndRefresh(item) { selfDestructToGallery = it }
+            Item.SELF_DESTRUCT_ARRIVAL -> toggleBooleanSettingAndRefresh(item) { selfDestructOnArrival = it }
+            Item.NET_WIFI_ONLY -> { netWifiOnly = !netWifiOnly; listView.adapter.update(true) }
+            Item.NET_MOBILE_LIMIT -> {
+                val choices = intArrayOf(100, 250, 500, 1024, 2048, 0)
+                AlertDialog.Builder(parentActivity)
+                    .setTitle("Günlük mobil veri sınırı")
+                    .setItems(choices.map { if (it == 0) "Sınırsız" else if (it >= 1024) "${it / 1024} GB" else "$it MB" }.toTypedArray<CharSequence>()) { _, which ->
+                        mobileDailyLimitMb = choices[which]
+                        listView.adapter.update(true)
+                    }
+                    .show()
+            }
         }
     }
 

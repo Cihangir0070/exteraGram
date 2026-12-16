@@ -8,6 +8,7 @@ package com.cdsoftware.ultimate.media
 import android.content.Context
 import android.widget.Toast
 import com.cdsoftware.ultimate.config.keepSelfDestructMedia
+import com.cdsoftware.ultimate.config.selfDestructOnArrival
 import com.cdsoftware.ultimate.config.selfDestructToGallery
 import org.telegram.messenger.MessagesController
 import org.telegram.messenger.UserObject
@@ -35,6 +36,114 @@ object SelfDestructSaver {
 
     private val saved = HashSet<String>()
 
+    private fun savedPrefs() = org.telegram.messenger.ApplicationLoader.applicationContext
+        .getSharedPreferences("montegram_ttl_saved", Context.MODE_PRIVATE)
+
+    /** Remembers saved media across restarts so a message is never saved twice. */
+    private fun claim(key: String): Boolean {
+        synchronized(saved) {
+            if (saved.contains(key)) return false
+            val p = savedPrefs()
+            if (p.contains(key)) {
+                saved.add(key)
+                return false
+            }
+            saved.add(key)
+            p.edit().putLong(key, System.currentTimeMillis()).apply()
+            return true
+        }
+    }
+
+    private fun unclaim(key: String) {
+        synchronized(saved) {
+            saved.remove(key)
+            savedPrefs().edit().remove(key).apply()
+        }
+    }
+
+    /** True for one-time ("view once") and timed photos/videos. */
+    @JvmStatic
+    fun isTimedMedia(m: MessageObject?): Boolean {
+        val media = m?.messageOwner?.media ?: return false
+        if (media.ttl_seconds == 0) return false
+        return media is TLRPC.TL_messageMediaPhoto || media is TLRPC.TL_messageMediaDocument
+    }
+
+    /**
+     * "Açmadan kaydet": as soon as a timed photo/video arrives it is downloaded (into the
+     * normal, unencrypted cache) and sent to Saved Messages. Downloading does not tell the
+     * sender anything; only opening it does.
+     */
+    @JvmStatic
+    fun saveOnArrival(account: Int, m: MessageObject) {
+        if (!keepSelfDestructMedia || !selfDestructOnArrival || !isTimedMedia(m)) return
+        val key = "${m.dialogId}_${m.id}"
+        if (!claim(key)) return
+        Thread({
+            try {
+                val file = downloadPlain(account, m)
+                if (file == null) {
+                    unclaim(key) // opening it later can still save it
+                    return@Thread
+                }
+                val isVideo = m.isVideo || m.isRoundVideo || m.isGif
+                val ctx = org.telegram.messenger.ApplicationLoader.applicationContext
+                sendToSaved(account, m, file, isVideo) { ok ->
+                    toast(ctx, if (ok) "Tek seferlik medya açılmadan Kayıtlı Mesajlar'a kaydedildi" else "Tek seferlik medya kaydedilemedi")
+                    if (!ok) unclaim(key)
+                }
+                if (selfDestructToGallery) {
+                    MediaController.saveFile(file.absolutePath, ctx, if (isVideo) 1 else 0, null, null, { _ -> }, false)
+                }
+            } catch (e: Throwable) {
+                FileLog.e(e)
+                unclaim(key)
+            }
+        }, "MontegramTtlSave").start()
+    }
+
+    /** Downloads the message's media into the plain cache and waits for it (max 10 minutes). */
+    private fun downloadPlain(account: Int, m: MessageObject): File? {
+        val loader = FileLoader.getInstance(account)
+        val doc = m.document
+        val photoSize = if (doc == null) FileLoader.getClosestPhotoSizeWithSize(m.photoThumbs, AndroidUtilities.getPhotoSize()) else null
+        if (doc == null && photoSize == null) return null
+        val name = if (doc != null) FileLoader.getAttachFileName(doc) else FileLoader.getAttachFileName(photoSize)
+        val target = if (doc != null) loader.getPathToAttach(doc, true) else loader.getPathToAttach(photoSize, true)
+        if (target.exists() && target.length() > 0) return target
+
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val result = java.util.concurrent.atomic.AtomicReference<File?>()
+        val observer = object : org.telegram.messenger.NotificationCenter.NotificationCenterDelegate {
+            override fun didReceivedNotification(id: Int, acc: Int, vararg args: Any?) {
+                if (args.isEmpty() || name != args[0]) return
+                if (id == org.telegram.messenger.NotificationCenter.fileLoaded) result.set(args.getOrNull(1) as? File)
+                latch.countDown()
+            }
+        }
+        AndroidUtilities.runOnUIThread {
+            val nc = org.telegram.messenger.NotificationCenter.getInstance(account)
+            nc.addObserver(observer, org.telegram.messenger.NotificationCenter.fileLoaded)
+            nc.addObserver(observer, org.telegram.messenger.NotificationCenter.fileLoadFailed)
+            if (doc != null) {
+                loader.loadFile(doc, m, FileLoader.PRIORITY_HIGH, 1)
+            } else {
+                loader.loadFile(org.telegram.messenger.ImageLocation.getForObject(photoSize, m.photoThumbsObject), m, "jpg", FileLoader.PRIORITY_HIGH, 1)
+            }
+        }
+        try {
+            latch.await(10, java.util.concurrent.TimeUnit.MINUTES)
+        } finally {
+            AndroidUtilities.runOnUIThread {
+                val nc = org.telegram.messenger.NotificationCenter.getInstance(account)
+                nc.removeObserver(observer, org.telegram.messenger.NotificationCenter.fileLoaded)
+                nc.removeObserver(observer, org.telegram.messenger.NotificationCenter.fileLoadFailed)
+            }
+        }
+        val f = result.get() ?: target
+        return if (f.exists() && f.length() > 0 && !f.name.endsWith(".enc")) f else null
+    }
+
     @JvmStatic
     fun isEnabled(): Boolean = keepSelfDestructMedia
 
@@ -48,13 +157,11 @@ object SelfDestructSaver {
                 return
             }
             val key = "${message.dialogId}_${message.id}"
-            synchronized(saved) {
-                if (!saved.add(key)) return
-            }
+            if (!claim(key)) return // already saved (e.g. when it arrived)
             val isVideo = message.isVideo || message.isRoundVideo || message.isGif
             val plain = if (file.name.endsWith(".enc")) decrypt(file, message) else file
             if (plain == null) {
-                synchronized(saved) { saved.remove(key) }
+                unclaim(key)
                 toast(context, "Kaydedilemedi: dosyanın şifresi çözülemedi")
                 return
             }

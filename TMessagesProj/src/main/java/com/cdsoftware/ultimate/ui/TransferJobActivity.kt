@@ -42,6 +42,9 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         const val ID_CLEAN_TOPICS = 18
         const val ID_LIMIT = 19
         const val ID_PICK_TOPICS = 20
+        const val ID_LIVE = 21
+        const val ID_LIVE_INTERVAL = 22
+        val LIVE_CHOICES = intArrayOf(5, 15, 30, 60, 180)
         const val MB = 1024L * 1024L
         val SIZE_CHOICES = longArrayOf(0, 1 * MB, 10 * MB, 50 * MB, 100 * MB, 500 * MB, 1024 * MB, 2048 * MB)
         val DURATION_CHOICES = intArrayOf(0, 30, 60, 5 * 60, 10 * 60, 30 * 60, 60 * 60, 2 * 60 * 60)
@@ -174,6 +177,12 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
                 )
             )
         }
+        items.add(uCheck(ID_LIVE, "Canlı aktarma", j.live,
+            subtext = "Bitince durmaz; kaynakta yeni paylaşım olunca kendiliğinden aktarır", searchable = false))
+        if (j.live) {
+            items.add(uButton(ID_LIVE_INTERVAL, "Ne sıklıkla bakılsın", R.drawable.msg_recent,
+                value = if (j.liveMinutes >= 60) "${j.liveMinutes / 60} saatte bir" else "${j.liveMinutes} dakikada bir", searchable = false))
+        }
         items.add(uButton(ID_RESET, "Baştan başla", R.drawable.msg_retry, searchable = false))
         items.add(uButton(ID_DELETE, "Aktarmayı sil", R.drawable.msg_delete, red = true, searchable = false))
         items.add(UItem.asShadow("Aynı kaynak ve hedef için yeni bir aktarma, öncekinin kaldığı yerden devam eder; aynı mesaj iki kez gönderilmez."))
@@ -184,6 +193,22 @@ class TransferJobActivity(private val jobId: String) : BasePreferencesActivity()
         val editable = group.none { it.status == Status.RUNNING }
         when {
             item.id == ID_STATUS -> showErrors()
+            item.id == ID_LIVE -> toggleBooleanSettingAndRefresh(item) { v ->
+                each { it.live = v }
+                engine.persist()
+                // switching it on for a finished transfer starts watching right away
+                if (v && group.all { it.status == Status.DONE }) engine.startGroup(j)
+                listView.adapter.update(true)
+            }
+            item.id == ID_LIVE_INTERVAL -> AlertDialog.Builder(parentActivity)
+                .setTitle("Ne sıklıkla bakılsın")
+                .setItems(LIVE_CHOICES.map { if (it >= 60) "${it / 60} saatte bir" else "$it dakikada bir" }.toTypedArray<CharSequence>()) { _, which ->
+                    val n = LIVE_CHOICES[which]
+                    each { it.liveMinutes = n }
+                    engine.persist()
+                    listView.adapter.update(true)
+                }
+                .show()
             item.id == ID_LIMIT && editable -> AlertDialog.Builder(parentActivity)
                 .setTitle("Her türden kaç mesaj")
                 .setItems(COUNT_CHOICES.map { countLabel(it) }.toTypedArray<CharSequence>()) { _, which ->
