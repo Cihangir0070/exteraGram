@@ -81,6 +81,8 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
         AUTOMATION,
         CHAT_LOCK,
         BOOK_EXPORT,
+        FOLLOW_LIST,
+        CHANNEL_CLEANUP,
         SELF_DESTRUCT_ARRIVAL,
         NET_WIFI_ONLY,
         NET_MOBILE_LIMIT
@@ -253,6 +255,18 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
                 subtext = "Bir kanalı içindekiler ve sayfa numaralı PDF / EPUB kitaba çevir",
             )
         )
+        items.add(
+            uButton(
+                Item.FOLLOW_LIST, "Takip listesi", R.drawable.msg_channel,
+                subtext = "Açık kanalları üye olmadan oku — 500 kanal sınırına sayılmaz",
+            )
+        )
+        items.add(
+            uButton(
+                Item.CHANNEL_CLEANUP, "Ölü kanalları temizle", R.drawable.msg_clear,
+                subtext = "Sessiz kanal ve gruplardan toplu çık, yer aç",
+            )
+        )
         items.add(UItem.asShadow())
 
         items.add(UItem.asHeader("Veri kullanımı"))
@@ -318,6 +332,8 @@ class MontengramPreferencesActivity : BasePreferencesActivity() {
             Item.AUTOMATION -> presentFragment(AutomationActivity())
             Item.CHAT_LOCK -> presentFragment(ChatLockActivity())
             Item.BOOK_EXPORT -> presentFragment(BookExportActivity())
+            Item.FOLLOW_LIST -> presentFragment(FollowListActivity())
+            Item.CHANNEL_CLEANUP -> presentFragment(ChannelCleanupActivity())
             Item.BLOCK_WATCH -> presentFragment(BlockWatchActivity())
             Item.FILTERS -> presentFragment(MessageFiltersActivity())
             Item.NO_ADS -> toggleBooleanSettingAndRefresh(item) { noAds = it }
