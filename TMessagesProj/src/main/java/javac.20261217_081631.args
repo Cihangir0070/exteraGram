@@ -1,0 +1,5 @@
+-d
+/tmp/jc2
+-proc:none
+org/telegram/messenger/SendMessagesHelper.java
+com/cdsoftware/ultimate/transfer/ProtectedForward.java

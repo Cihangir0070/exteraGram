@@ -2252,6 +2252,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (messages == null || messages.isEmpty()) {
             return 0;
         }
+        // ULTIMATE: Telegram refuses forwards from protected sources (the messages would sit
+        // in the target with a red "!"), so copy them into a personal archive instead
+        if (!DialogObject.isEncryptedDialog(peer) && com.cdsoftware.ultimate.transfer.ProtectedForward.isProtected(currentAccount, messages)) {
+            com.cdsoftware.ultimate.transfer.ProtectedForward.copy(currentAccount, messages, peer, replyToTopMsg);
+            return 0;
+        }
         int sendResult = 0;
         long myId = getUserConfig().getClientUserId();
         boolean isChannel = false;
