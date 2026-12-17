@@ -1660,6 +1660,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     private final static int gotochat = 102;
     private final static int pin = 103;
     private final static int unpin = 104;
+    private final static int ult_bulk = 110; // ULTIMATE: select the newest 10/50/…/all
+    private final static int ULT_MAX_SELECTED = 1000; // ULTIMATE: was 100
 
     private BaseFragment profileActivity;
 
@@ -2092,6 +2094,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
             updateForwardItem();
         }
+        if (!isStoriesView()) {
+            createActionModeItem(context, ult_bulk, R.drawable.msg_select, "Toplu seç"); // ULTIMATE
+        }
         deleteItem = createActionModeItem(context, delete, R.drawable.msg_delete, getString("Delete", R.string.Delete));
 
         photoVideoAdapter = new SharedPhotoVideoAdapter(context) {
@@ -2267,7 +2272,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     if (messageObject == null) return false;
                     final int loadIndex = messageObject.getDialogId() == dialog_id ? 0 : 1;
                     if (selectedFiles[loadIndex].indexOfKey(messageObject.getId()) < 0) {
-                        if (selectedFiles[0].size() + selectedFiles[1].size() >= 100) {
+                        if (selectedFiles[0].size() + selectedFiles[1].size() >= ULT_MAX_SELECTED) {
                             return false;
                         }
                         selectedFiles[loadIndex].put(messageObject.getId(), messageObject);
@@ -5085,6 +5090,10 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     }
 
     public void onActionBarItemClick(View v, int id) {
+        if (id == ult_bulk) { // ULTIMATE
+            ultAskBulk();
+            return;
+        }
         if (id == delete) {
             if (isAnyStoryPageType(getSelectedTab()) || getSelectedTab() == TAB_BOT_PREVIEWS) {
                 if (selectedFiles[0] != null) {
@@ -5907,6 +5916,80 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         if (giftsContainer != null) {
             giftsContainer.setVisibleHeight(height);
         }
+    }
+
+    // ULTIMATE: bulk selection on the Media / Files / Music / Voice / Links / GIF tabs
+    private void ultAskBulk() {
+        int tab = getClosestTab();
+        if (tab != TAB_PHOTOVIDEO && tab != TAB_FILES && tab != TAB_VOICE && tab != TAB_LINKS && tab != TAB_AUDIO && tab != TAB_GIF) {
+            return;
+        }
+        final int[] counts = {10, 50, 100, 200, 500, 0};
+        CharSequence[] labels = new CharSequence[counts.length];
+        for (int i = 0; i < counts.length; i++) {
+            labels[i] = counts[i] <= 0 ? "Tamamı (en fazla " + ULT_MAX_SELECTED + ")" : "En yeni " + counts[i];
+        }
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(getContext(), resourcesProvider)
+                .setTitle("Toplu seç")
+                .setItems(labels, (d, which) -> ultBulkSelect(tab, counts[which] <= 0 ? ULT_MAX_SELECTED : Math.min(counts[which], ULT_MAX_SELECTED), 0))
+                .show();
+    }
+
+    private int ultMediaType(int tab) {
+        switch (tab) {
+            case TAB_PHOTOVIDEO:
+                if (sharedMediaData[0].filterType == FILTER_PHOTOS_ONLY) return MediaDataController.MEDIA_PHOTOS_ONLY;
+                if (sharedMediaData[0].filterType == FILTER_VIDEOS_ONLY) return MediaDataController.MEDIA_VIDEOS_ONLY;
+                return MediaDataController.MEDIA_PHOTOVIDEO;
+            case TAB_FILES: return MediaDataController.MEDIA_FILE;
+            case TAB_VOICE: return MediaDataController.MEDIA_AUDIO;
+            case TAB_AUDIO: return MediaDataController.MEDIA_MUSIC;
+            case TAB_GIF: return MediaDataController.MEDIA_GIF;
+            default: return MediaDataController.MEDIA_URL;
+        }
+    }
+
+    /** Loads pages until [want] items are there (or the end), then selects the newest [want]. */
+    private void ultBulkSelect(int tab, int want, int tries) {
+        if (!isActionModeShowed || getClosestTab() != tab) {
+            return;
+        }
+        SharedMediaData data = sharedMediaData[tab];
+        boolean end = data.endReached[0] && (mergeDialogId == 0 || data.endReached[1]);
+        if (data.messages.size() < want && !end && tries < 200) {
+            if (!data.loading) {
+                data.loading = true;
+                int type = ultMediaType(tab);
+                if (!data.endReached[0]) {
+                    profileActivity.getMediaDataController().loadMedia(dialog_id, 50, data.max_id[0], 0, type, topicId, 1, profileActivity.getClassGuid(), data.requestIndex, null, null);
+                } else {
+                    profileActivity.getMediaDataController().loadMedia(mergeDialogId, 50, data.max_id[1], 0, type, topicId, 1, profileActivity.getClassGuid(), data.requestIndex, null, null);
+                }
+            }
+            if (tries % 5 == 0) {
+                BulletinFactory.of(profileActivity).createSimpleBulletin(R.raw.ic_download, "Yükleniyor… " + data.messages.size() + " / " + want).show();
+            }
+            AndroidUtilities.runOnUIThread(() -> ultBulkSelect(tab, want, tries + 1), 400);
+            return;
+        }
+        int added = 0;
+        for (int i = 0; i < data.messages.size() && selectedFiles[0].size() + selectedFiles[1].size() < want; i++) {
+            MessageObject m = data.messages.get(i);
+            if (m == null || m.getId() == 0) continue;
+            int li = m.getDialogId() == dialog_id ? 0 : 1;
+            if (selectedFiles[li].indexOfKey(m.getId()) >= 0) continue;
+            selectedFiles[li].put(m.getId(), m);
+            if (!m.canDeleteMessage(false, null)) cantDeleteMessagesCount++;
+            added++;
+        }
+        int total = selectedFiles[0].size() + selectedFiles[1].size();
+        onActionModeSelectedUpdate(selectedFiles[0]);
+        setSelectedMessagesCount(total, true);
+        deleteItem.setVisibility(cantDeleteMessagesCount == 0 ? View.VISIBLE : View.GONE);
+        if (gotoItem != null) gotoItem.setVisibility(total == 1 ? View.VISIBLE : View.GONE);
+        updateForwardItem();
+        updateRowsSelection(true);
+        BulletinFactory.of(profileActivity).createSimpleBulletin(R.raw.done, total + " öğe seçildi" + (added == 0 ? "" : " (+" + added + ")")).show();
     }
 
     protected void onActionModeSelectedUpdate(SparseArray<MessageObject> messageObjects) {
@@ -7748,7 +7831,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     cantDeleteMessagesCount--;
                 }
             } else {
-                if (selectedFiles[0].size() + selectedFiles[1].size() >= 100) {
+                if (selectedFiles[0].size() + selectedFiles[1].size() >= ULT_MAX_SELECTED) {
                     return;
                 }
                 selectedFiles[loadIndex].put(message.getId(), message);

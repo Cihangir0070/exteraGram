@@ -1,0 +1,5 @@
+-d
+/tmp/jc2
+-proc:none
+org/telegram/messenger/MessagesController.java
+org/telegram/ui/Components/SharedMediaLayout.java

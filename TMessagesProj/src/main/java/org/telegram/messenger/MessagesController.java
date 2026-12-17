@@ -9445,6 +9445,14 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void deleteMessages(ArrayList<Integer> messages, ArrayList<Long> randoms, TLRPC.EncryptedChat encryptedChat, long dialogId, boolean forAll, int mode, boolean cacheOnly, long taskId, TLObject taskRequest, int topicId, boolean movedToScheduled, int movedToScheduledMessageId) {
+        // ULTIMATE: Montegram selects up to 1000 messages; the server takes at most 100 ids per request
+        if (messages != null && messages.size() > 100 && taskRequest == null && encryptedChat == null && (randoms == null || randoms.isEmpty())) {
+            for (int from = 0; from < messages.size(); from += 100) {
+                ArrayList<Integer> part = new ArrayList<>(messages.subList(from, Math.min(from + 100, messages.size())));
+                deleteMessages(part, null, null, dialogId, forAll, mode, cacheOnly, 0, null, topicId, movedToScheduled, movedToScheduledMessageId);
+            }
+            return;
+        }
         final boolean scheduled = mode == ChatActivity.MODE_SCHEDULED;
         final boolean quickReplies = mode == ChatActivity.MODE_QUICK_REPLIES;
         final boolean welcomeMessages = mode == ChatActivity.MODE_WELCOME_MESSAGES;
